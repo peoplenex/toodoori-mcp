@@ -1,4 +1,6 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import type { McpConfig } from './config.js';
+import { USER_AGENT } from './version.js';
 
 /**
  * toodoori API 에러 — 서버의 단일 에러 엔벨로프(C2) `{ success:false, error, code }`를 보존한다.
@@ -38,30 +40,73 @@ export class ToodooriClient {
     return url.toString();
   }
 
+  /**
+   * 재시도해도 되는 실패인지.
+   *
+   * 응답 자체가 오지 않은 네트워크 오류, 그리고 429/5xx만 다시 시도한다.
+   * 4xx는 다시 보내도 같은 답이 오므로 LLM이 code를 보고 고치는 편이 빠르다.
+   */
+  private isTransient(status: number): boolean {
+    return status === 0 || status === 429 || status >= 500;
+  }
+
+  /** 지수 백오프 + 지터. 같은 순간에 몰린 재시도가 다시 겹치지 않도록 흔든다. */
+  private backoffMs(attempt: number): number {
+    return Math.round(250 * 2 ** attempt * (1 + Math.random() * 0.3));
+  }
+
   async request<T = unknown>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
     const headers: Record<string, string> = {
       Authorization: `Bearer ${this.cfg.pat}`,
       Accept: 'application/json',
+      'User-Agent': USER_AGENT,
     };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
     if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
 
-    let res: Response;
-    try {
-      res = await fetch(this.buildUrl(path, opts.query), {
-        method,
-        headers,
-        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-      });
-    } catch (err) {
-      throw new ToodooriApiError(
-        0,
-        'NETWORK_ERROR',
-        `API 연결 실패(${this.cfg.origin}): ${(err as Error).message}. 서버가 떠 있는지(TOODOORI_API_BASE) 확인하세요.`,
-      );
+    // 조회는 언제든 다시 보내도 되고, 변경은 멱등성 키가 있을 때만 안전하다.
+    const retryable = method === 'GET' || Boolean(opts.idempotencyKey);
+    const maxAttempts = retryable ? this.cfg.maxRetries + 1 : 1;
+
+    let lastError: ToodooriApiError | undefined;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      let res: Response;
+      try {
+        res = await fetch(this.buildUrl(path, opts.query), {
+          method,
+          headers,
+          body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+          // 서버가 응답하지 않으면 도구 호출이 영영 끝나지 않는다. 시간을 끊는다.
+          signal: AbortSignal.timeout(this.cfg.timeoutMs),
+        });
+      } catch (err) {
+        const timedOut = (err as Error).name === 'TimeoutError' || (err as Error).name === 'AbortError';
+        lastError = timedOut
+          ? new ToodooriApiError(
+              0,
+              'TIMEOUT',
+              `요청이 ${this.cfg.timeoutMs}ms 안에 끝나지 않았습니다(${method} ${path}). 서버 상태를 확인하거나 TOODOORI_TIMEOUT_MS를 늘리세요.`,
+            )
+          : new ToodooriApiError(
+              0,
+              'NETWORK_ERROR',
+              `API 연결 실패(${this.cfg.origin}): ${(err as Error).message}. 서버가 떠 있는지(TOODOORI_API_BASE) 확인하세요.`,
+            );
+        if (attempt < maxAttempts - 1) {
+          await delay(this.backoffMs(attempt));
+          continue;
+        }
+        throw lastError;
+      }
+
+      if (!res.ok && this.isTransient(res.status) && attempt < maxAttempts - 1) {
+        await delay(this.backoffMs(attempt));
+        continue;
+      }
+      return this.parse<T>(res, method, path);
     }
 
-    return this.parse<T>(res, method, path);
+    throw lastError ?? new ToodooriApiError(0, 'NETWORK_ERROR', `요청에 실패했습니다(${method} ${path}).`);
   }
 
   /** 응답 본문을 파싱한다. 에러면 엔벨로프(C2)를 보존해 던지고, 성공이면 { success, data }의 data를 언랩한다. */
@@ -119,8 +164,9 @@ export class ToodooriClient {
       // Content-Type(boundary 포함)은 fetch가 FormData로부터 자동 설정한다 — 수동 지정 금지.
       res = await fetch(this.buildUrl(path), {
         method: 'POST',
-        headers: { Authorization: `Bearer ${this.cfg.pat}`, Accept: 'application/json' },
+        headers: { Authorization: `Bearer ${this.cfg.pat}`, Accept: 'application/json', 'User-Agent': USER_AGENT },
         body: form,
+        signal: AbortSignal.timeout(this.cfg.timeoutMs),
       });
     } catch (err) {
       throw new ToodooriApiError(
@@ -140,7 +186,7 @@ export class ToodooriClient {
     path: string,
     opts: { method?: string; body?: unknown } = {},
   ): Promise<{ contentType: string | null; bytes: Uint8Array }> {
-    const headers: Record<string, string> = { Authorization: `Bearer ${this.cfg.pat}` };
+    const headers: Record<string, string> = { Authorization: `Bearer ${this.cfg.pat}`, 'User-Agent': USER_AGENT };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
 
     let res: Response;
@@ -149,6 +195,7 @@ export class ToodooriClient {
         method: opts.method ?? 'GET',
         headers,
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        signal: AbortSignal.timeout(this.cfg.timeoutMs),
       });
     } catch (err) {
       throw new ToodooriApiError(0, 'NETWORK_ERROR', `API 연결 실패(${this.cfg.origin}): ${(err as Error).message}`);
