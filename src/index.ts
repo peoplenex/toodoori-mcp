@@ -5,6 +5,7 @@ import { loadConfig } from './config.js';
 import { ToodooriClient } from './client.js';
 import { probeCapabilities } from './capabilities.js';
 import { registerTools } from './tools/index.js';
+import { registerPrompts } from './prompts.js';
 import { VERSION } from './version.js';
 
 async function main(): Promise<void> {
@@ -16,6 +17,7 @@ async function main(): Promise<void> {
 
   const server = new McpServer({ name: 'toodoori-mcp', version: VERSION });
   const enabled = registerTools(server, api, caps, cfg.toolsets);
+  registerPrompts(server);
 
   const transport = new SanitizingStdioServerTransport();
   await server.connect(transport);
