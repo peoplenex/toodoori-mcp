@@ -24,7 +24,9 @@ export function registerAttachmentTools(server: McpServer, api: ToodooriClient):
           .string()
           .min(1)
           .optional()
-          .describe('업로드할 로컬 파일 경로(바이너리 포함, ~ 확장 지원). content와 둘 중 하나만.'),
+          .describe(
+            '업로드할 로컬 파일 경로(바이너리 포함, ~ 확장 지원). content와 둘 중 하나만. 자격 증명이 담기기 쉬운 경로(.ssh, .env, *.pem 등)는 거부된다.',
+          ),
         originalName: z
           .string()
           .min(1)
@@ -35,7 +37,7 @@ export function registerAttachmentTools(server: McpServer, api: ToodooriClient):
     },
     async ({ projectId, taskNumber, content, filePath, originalName, mimeType }) =>
       run(async () => {
-        const file = await resolveUpload({ content, filePath, originalName });
+        const file = await resolveUpload({ content, filePath, originalName }, api.cfg);
         return api.postFile(`/projects/${projectId}/tasks/${taskNumber}/attachments`, {
           bytes: file.bytes,
           filename: file.filename,
@@ -53,7 +55,7 @@ export function registerAttachmentTools(server: McpServer, api: ToodooriClient):
         projectId,
         taskNumber,
         attachmentId: z.number().int().describe('raw 첨부 id (get_task의 attachments[].id)'),
-        maxChars: z.number().int().optional().describe('텍스트 최대 반환 길이(기본 200000)'),
+        maxChars: z.number().int().min(500).max(200000).optional().describe('텍스트 최대 반환 길이(기본 20000)'),
       },
       annotations: { readOnlyHint: true },
     },
@@ -71,7 +73,7 @@ export function registerAttachmentTools(server: McpServer, api: ToodooriClient):
         const mime = meta.mimeType || 'application/octet-stream';
         if (TEXT_MIME.test(mime)) {
           const { bytes } = await api.downloadRaw(`${base}/${attachmentId}/download`);
-          const limit = maxChars ?? 200000;
+          const limit = maxChars ?? 20000;
           const full = Buffer.from(bytes).toString('utf8');
           return {
             id: attachmentId,

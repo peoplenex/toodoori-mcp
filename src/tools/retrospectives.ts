@@ -139,14 +139,14 @@ export function registerRetrospectiveTools(server: McpServer, api: ToodooriClien
       inputSchema: {
         retrospectiveId,
         content: z.string().min(1).optional().describe('파일로 저장할 텍스트/markdown 내용'),
-        filePath: z.string().min(1).optional().describe('업로드할 로컬 파일 경로(~ 확장 지원)'),
+        filePath: z.string().min(1).optional().describe('업로드할 로컬 파일 경로(~ 확장 지원). 자격 증명 경로는 거부된다'),
         originalName: z.string().min(1).optional().describe('파일명(확장자 포함). content 사용 시 필수'),
         mimeType: z.string().optional(),
       },
     },
     async ({ retrospectiveId, content, filePath, originalName, mimeType }) =>
       run(async () => {
-        const file = await resolveUpload({ content, filePath, originalName });
+        const file = await resolveUpload({ content, filePath, originalName }, api.cfg);
         const uploaded = await api.postFile<{ storageKey: string; originalName: string; fileSize?: number; mimeType?: string }>(
           '/uploads',
           { bytes: file.bytes, filename: file.filename, mimeType },

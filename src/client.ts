@@ -64,7 +64,7 @@ function stableStringify(value: unknown): string {
  * `/api/v1`를 호출하는 얇은 HTTP 클라이언트. 모든 요청에 PAT Bearer를 붙인다(D1: 서버 가드 경유).
  */
 export class ToodooriClient {
-  constructor(private readonly cfg: McpConfig) {}
+  constructor(readonly cfg: McpConfig) {}
 
   private buildUrl(path: string, query?: RequestOptions['query']): string {
     const url = new URL(this.cfg.apiBase + path);
