@@ -184,6 +184,49 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
   );
 
   server.registerTool(
+    'unarchive_task',
+    {
+      description: '보관된 작업을 원래 스테이지로 복원.',
+      inputSchema: { projectId, taskNumber },
+    },
+    async ({ projectId, taskNumber }) =>
+      run(() => api.post(`/projects/${projectId}/tasks/${taskNumber}/unarchive`, undefined, { idempotencyKey: idem() })),
+  );
+
+  server.registerTool(
+    'unarchive_tasks',
+    {
+      description: '보관된 작업 일괄 복원(최대 100). 보관 상태가 아닌 번호는 무시.',
+      inputSchema: { projectId, taskNumbers: z.array(z.number().int()).max(100) },
+    },
+    async ({ projectId, taskNumbers }) =>
+      run(() => api.post(`/projects/${projectId}/tasks/bulk-unarchive`, { taskNumbers }, { idempotencyKey: idem() })),
+  );
+
+  server.registerTool(
+    'restore_tasks',
+    {
+      description: '소프트 삭제된 작업을 되살린다(보관 해제가 아니라 삭제 취소). delete_task를 되돌릴 때 사용.',
+      inputSchema: {
+        projectId,
+        taskNumbers: z.array(z.number().int()).min(1).max(100).describe('복원할 작업 번호들'),
+      },
+    },
+    async ({ projectId, taskNumbers }) =>
+      run(() => api.post(`/projects/${projectId}/tasks/restore`, { taskNumbers }, { idempotencyKey: idem() })),
+  );
+
+  server.registerTool(
+    'get_archive_stats',
+    {
+      description: '보관함 통계(보관 작업 수 등).',
+      inputSchema: { projectId },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ projectId }) => run(() => api.get(`/projects/${projectId}/tasks/archive-stats`)),
+  );
+
+  server.registerTool(
     'delete_task',
     {
       description: '작업 소프트 삭제(restore 가능). 사용자 확인 후 호출 권장.',
