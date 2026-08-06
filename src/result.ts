@@ -3,15 +3,21 @@ import { ToodooriApiError } from './client.js';
 /** MCP 도구 반환 형식 (텍스트 콘텐츠 한 덩어리) */
 export type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
 
+/**
+ * 도구 응답은 들여쓰기 없이 직렬화한다.
+ *
+ * LLM은 들여쓰기를 읽지 않지만 토큰은 그대로 낸다. 기본값 검색 한 번(작업 50건)에서
+ * 들여쓰기만 24,416자였다 — 전체 70,857자의 34%다.
+ */
 export function ok(data: unknown): ToolResult {
-  const text = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+  const text = typeof data === 'string' ? data : JSON.stringify(data);
   return { content: [{ type: 'text', text }] };
 }
 
 export function fail(e: unknown): ToolResult {
   if (e instanceof ToodooriApiError) {
     return {
-      content: [{ type: 'text', text: JSON.stringify({ error: e.message, code: e.code, status: e.status }, null, 2) }],
+      content: [{ type: 'text', text: JSON.stringify({ error: e.message, code: e.code, status: e.status }) }],
       isError: true,
     };
   }
