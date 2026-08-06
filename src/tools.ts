@@ -234,13 +234,13 @@ export function registerTools(server: McpServer, api: ToodooriClient): void {
   server.registerTool(
     'update_task',
     {
-      description: '작업 부분 수정(생략=유지, null=비움). content/retrospective는 markdown, labels는 전체 교체.',
+      description:
+        '작업 부분 수정(생략=유지, null=비움). content는 markdown, labels는 전체 교체. 회고는 작업 단위로는 더 이상 저장되지 않는다(계정 단위 회고 API 사용).',
       inputSchema: {
         projectId,
         taskNumber,
         title: z.string().min(1).optional(),
         content: z.string().nullable().optional().describe('본문(markdown), null=비움'),
-        retrospective: z.string().nullable().optional().describe('회고(markdown), null=비움'),
         priority: z.number().int().min(1).max(5).optional(),
         stageId: z.number().int().optional(),
         subProjectId: z.string().nullable().optional(),
@@ -251,15 +251,13 @@ export function registerTools(server: McpServer, api: ToodooriClient): void {
         actualEndAt: z.string().nullable().optional(),
       },
     },
-    async ({ projectId, taskNumber, content, retrospective, ...rest }) =>
+    async ({ projectId, taskNumber, content, ...rest }) =>
       run(() =>
         api.put(
           `/projects/${projectId}/tasks/${taskNumber}`,
           clean({
             ...rest,
             content: content === undefined ? undefined : content === null ? null : markdownEnvelope(content),
-            retrospective:
-              retrospective === undefined ? undefined : retrospective === null ? null : markdownEnvelope(retrospective),
           }),
           { idempotencyKey: idem() },
         ),
@@ -502,7 +500,7 @@ export function registerTools(server: McpServer, api: ToodooriClient): void {
   server.registerTool(
     'update_sub_project',
     {
-      description: '하위 프로젝트 부분 수정. content/retrospective는 markdown. status=active|paused|completed.',
+      description: '하위 프로젝트 부분 수정. content는 markdown. status=active|paused|completed.',
       inputSchema: {
         subProjectId: subProjectIdStr,
         name: z.string().min(1).optional(),
@@ -511,19 +509,16 @@ export function registerTools(server: McpServer, api: ToodooriClient): void {
         description: z.string().nullable().optional(),
         status: z.enum(['active', 'paused', 'completed']).optional(),
         content: z.string().nullable().optional().describe('markdown, null=비움'),
-        retrospective: z.string().nullable().optional().describe('markdown, null=비움'),
         sortOrder: z.number().int().optional(),
       },
     },
-    async ({ subProjectId, content, retrospective, ...rest }) =>
+    async ({ subProjectId, content, ...rest }) =>
       run(() =>
         api.patch(
           `/sub-projects/${subProjectId}`,
           clean({
             ...rest,
             content: content === undefined ? undefined : content === null ? null : markdownEnvelope(content),
-            retrospective:
-              retrospective === undefined ? undefined : retrospective === null ? null : markdownEnvelope(retrospective),
           }),
         ),
       ),
