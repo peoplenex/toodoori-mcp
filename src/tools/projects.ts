@@ -1,7 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToodooriClient } from '../client.js';
 import { run } from '../result.js';
-import { projectId } from '../schema.js';
+import { shapeContent } from '../content.js';
+import { contentModeParam, projectId } from '../schema.js';
 
 /** 프로젝트/스테이지 조회 도구 */
 export function registerProjectTools(server: McpServer, api: ToodooriClient): void {
@@ -18,11 +19,13 @@ export function registerProjectTools(server: McpServer, api: ToodooriClient): vo
   server.registerTool(
     'get_project_board',
     {
-      description: '프로젝트 보드 전체(workflowGroups→stages→tasks). raw stageId·taskNumber·wgId 확보용.',
-      inputSchema: { projectId },
+      description:
+        '프로젝트 보드 전체(workflowGroups→stages→tasks). raw stageId·taskNumber·wgId 확보용. 작업 본문은 기본 제외(구조 파악용).',
+      inputSchema: { projectId, contentMode: contentModeParam },
       annotations: { readOnlyHint: true },
     },
-    async ({ projectId }) => run(() => api.get(`/projects/${projectId}/details`)),
+    async ({ projectId, contentMode }) =>
+      run(async () => shapeContent(await api.get(`/projects/${projectId}/details`), contentMode ?? 'none')),
   );
 
   server.registerTool(

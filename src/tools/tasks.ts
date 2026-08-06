@@ -3,8 +3,8 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToodooriClient } from '../client.js';
 import { clean, run } from '../result.js';
-import { markdownEnvelope } from '../content.js';
-import { projectId, searchCommon, stageId, taskNumber } from '../schema.js';
+import { markdownEnvelope, shapeContent } from '../content.js';
+import { contentModeParam, projectId, searchCommon, stageId, taskNumber } from '../schema.js';
 
 const idem = () => randomUUID();
 
@@ -19,10 +19,12 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       inputSchema: {
         ...searchCommon,
         projectIds: z.array(z.string()).optional().describe('좁힐 프로젝트(인코딩 projectId) 목록'),
+        contentMode: contentModeParam,
       },
       annotations: { readOnlyHint: true },
     },
-    async (args) => run(() => api.post('/tasks/search', clean(args))),
+    async ({ contentMode, ...args }) =>
+      run(async () => shapeContent(await api.post('/tasks/search', clean(args)), contentMode ?? 'preview')),
   );
 
   server.registerTool(
@@ -40,20 +42,27 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
         workflowGroupName: z.enum(['Backlog', 'Planning', 'Progressing', 'Finished']).optional(),
         subProjectId: z.string().optional().describe('인코딩 subProjectId, 또는 "none"=미분류'),
         parentTaskId: z.number().int().optional(),
+        contentMode: contentModeParam,
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ projectId, ...rest }) => run(() => api.post(`/projects/${projectId}/tasks/search`, clean(rest))),
+    async ({ projectId, contentMode, ...rest }) =>
+      run(async () =>
+        shapeContent(await api.post(`/projects/${projectId}/tasks/search`, clean(rest)), contentMode ?? 'preview'),
+      ),
   );
 
   server.registerTool(
     'get_task',
     {
-      description: '작업 상세(내용·체크리스트·노트·라벨 등 임베드).',
-      inputSchema: { projectId, taskNumber },
+      description: '작업 상세(내용·체크리스트·노트·라벨 등 임베드). 본문과 노트는 markdown으로 평탄화해 반환.',
+      inputSchema: { projectId, taskNumber, contentMode: contentModeParam },
       annotations: { readOnlyHint: true },
     },
-    async ({ projectId, taskNumber }) => run(() => api.get(`/projects/${projectId}/tasks/${taskNumber}/full`)),
+    async ({ projectId, taskNumber, contentMode }) =>
+      run(async () =>
+        shapeContent(await api.get(`/projects/${projectId}/tasks/${taskNumber}/full`), contentMode ?? 'full'),
+      ),
   );
 
   // ════════════ 쓰기 ════════════

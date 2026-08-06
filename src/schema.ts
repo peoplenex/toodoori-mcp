@@ -32,6 +32,12 @@ export const SORT_FIELDS = [
 ] as const;
 export const DATE_MATCH = ['range', 'null', 'notNull', 'rangeOrNull'] as const;
 
+/** 읽기 도구의 본문 처리 방식 선택 */
+export const contentModeParam = z
+  .enum(['preview', 'full', 'none'])
+  .optional()
+  .describe('본문 처리: preview=앞 200자(기본), full=markdown 전문, none=본문 제외');
+
 /** 텍스트로 디코드해 반환할 MIME (그 외는 바이너리 → 다운로드 URL 반환) */
 export const TEXT_MIME = /^text\/|^application\/(json|xml|x-yaml|yaml|x-ndjson|javascript)\b|\+xml$|\+json$/i;
 
