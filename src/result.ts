@@ -17,7 +17,9 @@ export function ok(data: unknown): ToolResult {
 export function fail(e: unknown): ToolResult {
   if (e instanceof ToodooriApiError) {
     return {
-      content: [{ type: 'text', text: JSON.stringify({ error: e.message, code: e.code, status: e.status }) }],
+      content: [
+        { type: 'text', text: JSON.stringify({ error: e.message, code: e.code, status: e.status, hint: e.hint }) },
+      ],
       isError: true,
     };
   }

@@ -12,10 +12,44 @@ export class ToodooriApiError extends Error {
     public status: number,
     public code: string | undefined,
     message: string,
+    /** 다음에 무엇을 하면 되는지. 서버 메시지만으로는 원인을 좁히기 어려울 때 붙인다 */
+    public hint?: string,
   ) {
     super(message);
     this.name = 'ToodooriApiError';
   }
+}
+
+/**
+ * 상태·코드로 해결 방향을 붙인다.
+ *
+ * 서버 메시지는 "유효하지 않거나 만료된 액세스 토큰입니다" 처럼 사실만 말한다.
+ * LLM은 그다음에 무엇을 해야 하는지 모른 채 같은 호출을 반복하거나 사용자에게
+ * 막연히 되묻는다. 원인이 갈리는 지점마다 한 줄씩 붙여 준다.
+ */
+export function hintFor(status: number, code: string | undefined, origin: string): string | undefined {
+  if (status === 401) {
+    return `PAT가 없거나 만료됐거나 폐기됐습니다. 마이페이지에서 토큰을 다시 발급해 TOODOORI_PAT에 넣으세요. API 주소가 맞는지도 확인하세요(현재 ${origin}).`;
+  }
+  if (code === 'INSUFFICIENT_SCOPE') {
+    return '토큰에 이 작업의 스코프가 없습니다. 읽기 전용 토큰으로 쓰기를 시도했을 가능성이 큽니다. 필요한 스코프를 포함해 토큰을 다시 발급하세요(이 세션에서는 해결 불가).';
+  }
+  if (code === 'UPGRADE_REQUIRED') {
+    return '계정 자격에 없는 기능입니다(첨부·자동화·내보내기·통계는 자격 기능). 사용자에게 알리고 다른 방법을 찾으세요.';
+  }
+  if (status === 403) {
+    return '내 소유가 아닌 리소스이거나 접근 권한이 없습니다. id를 다른 프로젝트의 것과 섞지 않았는지 확인하세요.';
+  }
+  if (status === 404) {
+    return '경로나 id가 맞는지 확인하세요. 인코딩 id는 종류마다 값이 겹칠 수 있으니(프로젝트 1과 하위 프로젝트 1이 같은 문자열), 해당 목록 도구가 준 값을 그대로 쓰세요.';
+  }
+  if (status === 409 && code === 'IDEMPOTENCY_IN_PROGRESS') {
+    return '같은 요청이 처리 중입니다. 잠시 뒤 결과를 조회해 확인하세요 - 다시 만들지 마세요.';
+  }
+  if (status === 429) {
+    return '요청이 몰렸습니다. 잠시 뒤 다시 시도하세요(클라이언트가 이미 몇 번 재시도한 뒤입니다).';
+  }
+  return undefined;
 }
 
 export interface RequestOptions {
@@ -161,7 +195,12 @@ export class ToodooriClient {
 
     if (!res.ok) {
       const body = (json ?? {}) as { error?: string; code?: string };
-      throw new ToodooriApiError(res.status, body.code, body.error || `HTTP ${res.status} (${method} ${path})`);
+      throw new ToodooriApiError(
+        res.status,
+        body.code,
+        body.error || `HTTP ${res.status} (${method} ${path})`,
+        hintFor(res.status, body.code, this.cfg.origin),
+      );
     }
 
     // 성공 엔벨로프 { success, data } 면 data를, 아니면 본문 전체를 반환
