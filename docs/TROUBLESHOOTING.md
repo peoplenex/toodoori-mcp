@@ -66,7 +66,16 @@ claude mcp add-json --scope user toodoori '{"command":"npx","args":["-y","@peopl
   # 기대 출력: Status: ✔ Connected
   ```
   도구가 보이는지: 새 세션에서 `/mcp` → `toodoori`가 connected.
-- **Claude Desktop**: 입력창의 도구(망치) 아이콘에 toodoori 도구 24개가 보이면 정상.
+- **Claude Desktop**: 입력창의 도구(망치) 아이콘에 toodoori 도구가 보이면 정상.
+  개수는 계정 자격과 `TOODOORI_TOOLSETS`에 따라 다릅니다(전부 켜지면 63개).
+- **시작 로그 한 줄**(stderr): 여기에 진단에 필요한 것이 다 있습니다.
+  ```
+  [toodoori-mcp] v0.3.0 connected · API=https://api.toodoori.com · 계정=me@example.com · 도구군=core,retrospectives,...
+  ```
+  - `API=`가 `localhost:3100`이면 `TOODOORI_API_BASE` 누락입니다.
+  - `계정=확인 실패`면 프로필 조회가 막힌 것입니다(토큰 무효 또는 `user:read` 스코프 없음).
+    이 경우에도 도구는 전부 등록되고, 실제 호출에서 권한이 판정됩니다.
+  - `도구군`에 기대한 것이 빠져 있으면 자격이 없거나 `TOODOORI_TOOLSETS`로 걸러진 것입니다.
 - **토큰만 단독 검증**(클라이언트와 무관하게 PAT가 유효한지):
   ```bash
   curl -s -o /dev/null -w "%{http_code}\n" \
@@ -138,15 +147,28 @@ flowchart TD
   - 확인: 3절의 curl 테스트가 `401`이면 토큰 문제 확정.
   - 해결: PAT 재발급 → `~/.zshrc`(또는 Desktop 설정)의 토큰 교체 → 재시작.
 
-- **B-3. 403 / 스코프 부족**
-  - 원인: PAT에 해당 작업 스코프(예: 쓰기, 첨부)가 없음.
-  - 해결: 필요한 스코프를 포함해 PAT 재발급.
+- **B-3. 403 / `INSUFFICIENT_SCOPE`**
+  - 원인: PAT에 해당 작업의 스코프(예: `tasks:write`)가 없음. 읽기 전용 토큰으로 쓰기를 시도한 경우가 대부분.
+  - 해결: 필요한 스코프를 포함해 PAT 재발급. **세션 안에서는 해결할 수 없습니다.**
+
+- **B-4. `TIMEOUT`**
+  - 증상: `요청이 30000ms 안에 끝나지 않았습니다(...)`. 네트워크 오류·429·5xx는 이미 두 번 재시도한 뒤입니다.
+  - 원인: 서버 지연, 큰 내보내기, 느린 회선.
+  - 해결: `TOODOORI_TIMEOUT_MS`를 늘리거나(예: 60000) 대상 범위를 줄여 다시 호출.
 
 ### C. 특정 도구만 실패
 
-- **4xx 검증 에러**: 에러 엔벨로프 `{ error, code, status }`의 `code`를 보고 입력을 교정합니다. **4xx는 재시도 금지**(같은 입력이면 또 실패).
-- **ID 규약 위반**: `projectId`/`subProjectId`는 목록 도구의 `id`에서 받은 **인코딩 문자열 그대로** 사용(직접 파싱/생성 금지). `stageId`/`labelId`는 raw 정수. `taskNumber`는 프로젝트별 번호. 자세한 규약은 [README](../README.md) "규약" 참고.
-- **첨부(`upload_task_attachment`) 실패**: 첨부 권한이 있는 사용자만 가능. `content`(텍스트/markdown) 또는 `filePath`(로컬 경로) 중 하나로 전달.
+- **4xx 검증 에러**: 에러 엔벨로프 `{ error, code, status, hint }`의 `code`와 `hint`를 보고 입력을 교정합니다. **4xx는 재시도 금지**(같은 입력이면 또 실패).
+- **ID 규약 위반**: `projectId`/`subProjectId`는 목록 도구의 `id`에서 받은 **인코딩 문자열 그대로** 사용(직접 파싱/생성 금지).
+  종류가 달라도 문자열이 같을 수 있습니다(프로젝트 1과 하위 프로젝트 1이 동일). `subProjectId` 자리에 `projectId`를 넣으면
+  `SUB_PROJECT_MISMATCH`로 막고 고를 수 있는 값을 함께 알려줍니다. `stageId`/`labelId`는 raw 정수, `taskNumber`는 프로젝트별 번호.
+- **`403 UPGRADE_REQUIRED`**: 계정 자격에 없는 기능(첨부·자동화·내보내기·통계)입니다. 자격이 없으면 시작할 때 해당 도구를 등록하지 않으므로,
+  이 오류가 보인다면 시작 이후 자격이 바뀌었거나 프로필 조회가 실패한 경우입니다. 클라이언트를 재시작하면 목록이 다시 맞춰집니다.
+- **첨부(`upload_task_attachment`) 실패**: `content`(텍스트/markdown) 또는 `filePath`(로컬 경로) 중 하나로 전달합니다.
+  `UPLOAD_PATH_BLOCKED`는 자격 증명이 담기기 쉬운 경로(`.ssh`, `.env`, `*.pem`, `/etc` 등)라 막힌 경우입니다.
+  필요하면 내용을 확인한 뒤 다른 위치로 복사해서 올리세요. `TOODOORI_UPLOAD_ROOTS`를 지정했다면 그 아래 경로만 허용됩니다.
+- **같은 것을 두 번 만들려는데 하나만 생김**: 변경 요청에는 인자 기반 멱등성 키가 붙습니다. 2분 안의 완전히 같은 요청은
+  한 번으로 합쳐지고 응답에 `_replayed: true`가 붙습니다. 일부러 또 만들려면 내용을 조금 바꾸거나 2분 뒤에 부르세요.
 
 ### D. 토큰이 노출됨 (보안 사고)
 
