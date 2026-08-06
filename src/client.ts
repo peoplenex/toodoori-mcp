@@ -133,12 +133,23 @@ export class ToodooriClient {
   }
 
   /**
-   * 바이너리/파일 응답을 그대로 받는다(JSON 엔벨로프가 아님). 첨부 다운로드 등에 사용.
+   * 바이너리/파일 응답을 그대로 받는다(JSON 엔벨로프가 아님).
+   * 첨부 다운로드, 회고 markdown 내보내기, 작업 내보내기(POST + body)에 사용.
    */
-  async downloadRaw(path: string): Promise<{ contentType: string | null; bytes: Uint8Array }> {
+  async downloadRaw(
+    path: string,
+    opts: { method?: string; body?: unknown } = {},
+  ): Promise<{ contentType: string | null; bytes: Uint8Array }> {
+    const headers: Record<string, string> = { Authorization: `Bearer ${this.cfg.pat}` };
+    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+
     let res: Response;
     try {
-      res = await fetch(this.buildUrl(path), { method: 'GET', headers: { Authorization: `Bearer ${this.cfg.pat}` } });
+      res = await fetch(this.buildUrl(path), {
+        method: opts.method ?? 'GET',
+        headers,
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      });
     } catch (err) {
       throw new ToodooriApiError(0, 'NETWORK_ERROR', `API 연결 실패(${this.cfg.origin}): ${(err as Error).message}`);
     }
@@ -150,7 +161,11 @@ export class ToodooriClient {
       } catch {
         /* non-JSON error body */
       }
-      throw new ToodooriApiError(res.status, body.code, body.error || `HTTP ${res.status} (GET ${path})`);
+      throw new ToodooriApiError(
+        res.status,
+        body.code,
+        body.error || `HTTP ${res.status} (${opts.method ?? 'GET'} ${path})`,
+      );
     }
     const bytes = new Uint8Array(await res.arrayBuffer());
     return { contentType: res.headers.get('content-type'), bytes };
