@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defineTool } from './define.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToodooriClient } from '../client.js';
 import { clean, run } from '../result.js';
@@ -19,7 +20,8 @@ const globalTaskIds = z
  * 작업 단위 회고 필드는 서버에서 폐기됐고 이 API가 그 자리를 대신한다.
  */
 export function registerRetrospectiveTools(server: McpServer, api: ToodooriClient): void {
-  server.registerTool(
+  defineTool(
+    server,
     'list_retrospectives',
     {
       description:
@@ -42,7 +44,8 @@ export function registerRetrospectiveTools(server: McpServer, api: ToodooriClien
       ),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'get_retrospective',
     {
       description: '회고 상세. includeTasks=true면 연결된 작업의 현재 상태까지 함께 반환.',
@@ -62,7 +65,8 @@ export function registerRetrospectiveTools(server: McpServer, api: ToodooriClien
       ),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'create_retrospective',
     {
       description:
@@ -83,7 +87,8 @@ export function registerRetrospectiveTools(server: McpServer, api: ToodooriClien
       ),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'update_retrospective',
     {
       description:
@@ -110,7 +115,8 @@ export function registerRetrospectiveTools(server: McpServer, api: ToodooriClien
       ),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'delete_retrospective',
     {
       description: '회고 소프트 삭제. 사용자 확인 후 호출 권장.',
@@ -120,7 +126,8 @@ export function registerRetrospectiveTools(server: McpServer, api: ToodooriClien
     async ({ retrospectiveId }) => run(() => api.delete(`/retrospectives/${retrospectiveId}`)),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'export_retrospective',
     {
       description: '회고 한 건을 markdown 문서로 내보낸다(frontmatter + 본문 + 연결 작업). 결과는 문서 텍스트 그대로.',
@@ -134,7 +141,8 @@ export function registerRetrospectiveTools(server: McpServer, api: ToodooriClien
       }),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'attach_file_to_retrospective',
     {
       description:
@@ -174,7 +182,8 @@ export function registerRetrospectiveTools(server: McpServer, api: ToodooriClien
       }),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'get_retrospective_attachment_url',
     {
       description: '회고 첨부의 다운로드용 presigned URL 발급. attachmentId는 get_retrospective의 attachments[].id.',

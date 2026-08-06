@@ -1,3 +1,4 @@
+import { defineTool } from './define.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToodooriClient } from '../client.js';
 import { run } from '../result.js';
@@ -6,7 +7,8 @@ import { contentModeParam, projectId } from '../schema.js';
 
 /** 프로젝트/스테이지 조회 도구 */
 export function registerProjectTools(server: McpServer, api: ToodooriClient): void {
-  server.registerTool(
+  defineTool(
+    server,
     'list_projects',
     {
       description: '내 프로젝트 목록. 응답 project.id가 이후 모든 projectId의 유일한 출처.',
@@ -16,7 +18,8 @@ export function registerProjectTools(server: McpServer, api: ToodooriClient): vo
     async () => run(() => api.get('/projects')),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'get_project_board',
     {
       description:
@@ -28,7 +31,8 @@ export function registerProjectTools(server: McpServer, api: ToodooriClient): vo
       run(async () => shapeContent(await api.get(`/projects/${projectId}/details`), contentMode ?? 'none')),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'get_project_stages',
     {
       description: '프로젝트의 스테이지(칸반 컬럼) 목록. create_task/move_task에 쓸 raw stageId 확보용.',

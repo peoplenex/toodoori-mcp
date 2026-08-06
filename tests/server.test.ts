@@ -107,6 +107,29 @@ describe('MCP 서버 tools/list', () => {
     }
   });
 
+  it('모든 도구에 사람이 읽을 표시 이름이 있다', async () => {
+    const mock = await profileApi({ attachment: true, automation: true, export: true });
+    cleanups.push(mock.close);
+
+    const { tools } = await listTools({ TOODOORI_PAT: 'tdr_pat_test', TOODOORI_API_BASE: mock.origin });
+    // title이 없으면 defineTool이 식별자를 그대로 넣는다. 표에서 빠진 도구를 찾는다.
+    const missing = tools.filter((t) => !t.annotations?.title || t.annotations.title === t.name).map((t) => t.name);
+    assert.deepEqual(missing, [], `표시 이름이 빠진 도구: ${missing.join(', ')}`);
+  });
+
+  it('조회 도구에는 읽기 전용 표시가 붙는다', async () => {
+    const mock = await profileApi({ attachment: true, automation: true, export: true });
+    cleanups.push(mock.close);
+
+    const { tools } = await listTools({ TOODOORI_PAT: 'tdr_pat_test', TOODOORI_API_BASE: mock.origin });
+    const byName = new Map(tools.map((t) => [t.name, t]));
+
+    for (const name of ['list_projects', 'search_all_tasks', 'get_task', 'list_retrospectives']) {
+      assert.equal(byName.get(name)?.annotations?.readOnlyHint, true, `${name}에 readOnlyHint가 없다`);
+    }
+    assert.equal(byName.get('create_task')?.annotations?.readOnlyHint, undefined);
+  });
+
   it('자격이 없는 기능의 도구는 등록하지 않는다', async () => {
     const mock = await profileApi({ attachment: false, automation: false, export: false });
     cleanups.push(mock.close);

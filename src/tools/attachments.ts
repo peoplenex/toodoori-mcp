@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defineTool } from './define.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ToodooriApiError, type ToodooriClient } from '../client.js';
 import { run } from '../result.js';
@@ -7,7 +8,8 @@ import { resolveUpload } from '../upload.js';
 
 /** 작업 첨부 도구 (attachment 자격 필요) */
 export function registerAttachmentTools(server: McpServer, api: ToodooriClient): void {
-  server.registerTool(
+  defineTool(
+    server,
     'upload_task_attachment',
     {
       description:
@@ -46,7 +48,8 @@ export function registerAttachmentTools(server: McpServer, api: ToodooriClient):
       }),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'read_attachment',
     {
       description:

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defineTool } from './define.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToodooriClient } from '../client.js';
 import { clean, run } from '../result.js';
@@ -7,7 +8,8 @@ import { contentModeParam, projectId, subProjectIdStr } from '../schema.js';
 
 /** 하위 프로젝트 도구 */
 export function registerSubProjectTools(server: McpServer, api: ToodooriClient): void {
-  server.registerTool(
+  defineTool(
+    server,
     'list_sub_projects',
     {
       description: '프로젝트의 하위 프로젝트 목록. 응답 id가 인코딩 subProjectId.',
@@ -18,7 +20,8 @@ export function registerSubProjectTools(server: McpServer, api: ToodooriClient):
       run(() => api.get(`/projects/${projectId}/sub-projects`, clean({ includeArchived }))),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'get_sub_project',
     {
       description: '하위 프로젝트 상세(진행률·content 포함). content는 markdown으로 평탄화.',
@@ -29,7 +32,8 @@ export function registerSubProjectTools(server: McpServer, api: ToodooriClient):
       run(async () => shapeContent(await api.get(`/sub-projects/${subProjectId}`), contentMode ?? 'full')),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'update_sub_project',
     {
       description: '하위 프로젝트 부분 수정. content는 markdown. status=active|paused|completed.',

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defineTool } from './define.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToodooriClient } from '../client.js';
 import { clean, run } from '../result.js';
@@ -18,7 +19,8 @@ const MAX_EXPORT_CHARS = 100000;
  * 텍스트 파일만 돌려주고, 이진 첨부는 이름만 남긴다.
  */
 export function registerExportTools(server: McpServer, api: ToodooriClient): void {
-  server.registerTool(
+  defineTool(
+    server,
     'export_tasks',
     {
       description:
@@ -62,7 +64,8 @@ export function registerExportTools(server: McpServer, api: ToodooriClient): voi
       }),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'list_export_templates',
     {
       description:
@@ -73,7 +76,8 @@ export function registerExportTools(server: McpServer, api: ToodooriClient): voi
     async () => run(() => api.get('/export-templates')),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'create_export_template',
     {
       description:
@@ -87,7 +91,8 @@ export function registerExportTools(server: McpServer, api: ToodooriClient): voi
     async (body) => run(() => api.post('/export-templates', clean(body))),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'update_export_template',
     {
       description: '내보내기 템플릿 수정(기본 지정 포함).',
@@ -101,7 +106,8 @@ export function registerExportTools(server: McpServer, api: ToodooriClient): voi
     async ({ templateId, ...body }) => run(() => api.put(`/export-templates/${templateId}`, clean(body))),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'delete_export_template',
     {
       description: '내보내기 템플릿 삭제.',
@@ -111,7 +117,8 @@ export function registerExportTools(server: McpServer, api: ToodooriClient): voi
     async ({ templateId }) => run(() => api.delete(`/export-templates/${templateId}`)),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'preview_export_template',
     {
       description: '템플릿을 샘플 데이터로 렌더해 결과를 미리 본다. 저장 전에 변수 이름이 맞는지 확인하는 용도.',

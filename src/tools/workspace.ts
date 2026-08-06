@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defineTool } from './define.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToodooriClient } from '../client.js';
 import { clean, run } from '../result.js';
@@ -15,7 +16,8 @@ const noteId = z.string().describe('인코딩된 노트 id. list_sub_project_not
  */
 export function registerWorkspaceTools(server: McpServer, api: ToodooriClient): void {
   // ── 프로젝트 브리프 (프로젝트당 1개, 자유 문서) ──
-  server.registerTool(
+  defineTool(
+    server,
     'get_project_brief',
     {
       description: '프로젝트 브리프(목표·배경을 적어두는 프로젝트당 1개 문서). 없으면 data가 null.',
@@ -26,7 +28,8 @@ export function registerWorkspaceTools(server: McpServer, api: ToodooriClient): 
       run(async () => shapeContent(await api.get(`/projects/${projectId}/brief`), contentMode ?? 'full')),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'update_project_brief',
     {
       description: '프로젝트 브리프 저장(전체 교체, 없으면 생성). content는 markdown.',
@@ -39,7 +42,8 @@ export function registerWorkspaceTools(server: McpServer, api: ToodooriClient): 
   );
 
   // ── 하위 프로젝트 노트 ──
-  server.registerTool(
+  defineTool(
+    server,
     'list_sub_project_notes',
     {
       description: '하위 프로젝트의 노트 목록(최신순). 보관된 하위 프로젝트에서도 조회·작성 가능.',
@@ -50,7 +54,8 @@ export function registerWorkspaceTools(server: McpServer, api: ToodooriClient): 
       run(async () => shapeContent(await api.get(`/sub-projects/${subProjectId}/notes`), contentMode ?? 'full')),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'create_sub_project_note',
     {
       description: '하위 프로젝트에 노트 추가. content는 markdown.',
@@ -65,7 +70,8 @@ export function registerWorkspaceTools(server: McpServer, api: ToodooriClient): 
       ),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'update_sub_project_note',
     {
       description: '하위 프로젝트 노트 수정(본문 전체 교체).',
@@ -80,7 +86,8 @@ export function registerWorkspaceTools(server: McpServer, api: ToodooriClient): 
       ),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'delete_sub_project_note',
     {
       description: '하위 프로젝트 노트 소프트 삭제.',
@@ -91,7 +98,8 @@ export function registerWorkspaceTools(server: McpServer, api: ToodooriClient): 
   );
 
   // ── 작업 관계 ──
-  server.registerTool(
+  defineTool(
+    server,
     'list_task_relations',
     {
       description:
@@ -102,7 +110,8 @@ export function registerWorkspaceTools(server: McpServer, api: ToodooriClient): 
     async ({ projectId, taskNumber }) => run(() => api.get(`/projects/${projectId}/tasks/${taskNumber}/relations`)),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'create_task_relation',
     {
       description:
@@ -118,7 +127,8 @@ export function registerWorkspaceTools(server: McpServer, api: ToodooriClient): 
       run(() => api.post(`/projects/${projectId}/tasks/${taskNumber}/relations`, { targetTaskNumber, relationType })),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'delete_task_relation',
     {
       description: '작업 관계 삭제. relationId는 list_task_relations 응답의 id.',
@@ -130,7 +140,8 @@ export function registerWorkspaceTools(server: McpServer, api: ToodooriClient): 
   );
 
   // ── 외부 링크 (Jira 등) ──
-  server.registerTool(
+  defineTool(
+    server,
     'resolve_external_issue',
     {
       description:
@@ -141,7 +152,8 @@ export function registerWorkspaceTools(server: McpServer, api: ToodooriClient): 
     async ({ url }) => run(() => api.post('/integrations/resolve', { url })),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'add_task_external_link',
     {
       description: '작업에 외부 이슈 링크를 붙인다. 같은 url이 이미 있으면 기존 링크를 그대로 돌려준다(멱등).',
@@ -162,7 +174,8 @@ export function registerWorkspaceTools(server: McpServer, api: ToodooriClient): 
       ),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'delete_task_external_link',
     {
       description: '작업의 외부 링크 삭제. linkId는 get_task 응답의 externalLinks[].id.',

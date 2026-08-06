@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defineTool } from './define.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToodooriClient } from '../client.js';
 import { clean, run } from '../result.js';
@@ -11,7 +12,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
   const subProjects = new SubProjectIndex(api);
 
   // ════════════ 읽기 ════════════
-  server.registerTool(
+  defineTool(
+    server,
     'search_all_tasks',
     {
       description:
@@ -32,7 +34,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       ),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'search_tasks',
     {
       description:
@@ -64,7 +67,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       }),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'get_task',
     {
       description: '작업 상세(내용·체크리스트·노트·라벨 등 임베드). 본문과 노트는 markdown으로 평탄화해 반환.',
@@ -78,7 +82,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
   );
 
   // ════════════ 쓰기 ════════════
-  server.registerTool(
+  defineTool(
+    server,
     'create_task',
     {
       description: '작업 생성. stageId(raw, 필수)·title 필수. content는 markdown 문자열(서버에서 봉투로 저장).',
@@ -105,7 +110,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       }),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'update_task',
     {
       description:
@@ -138,7 +144,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       }),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'move_task',
     {
       description:
@@ -149,7 +156,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       run(() => api.put(`/projects/${projectId}/tasks/${taskNumber}/move`, { stageId })),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'move_tasks',
     {
       description: '여러 작업을 한 스테이지로 일괄 이동(최대 100).',
@@ -163,7 +171,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       run(() => api.post(`/projects/${projectId}/tasks/bulk-move`, { taskNumbers, targetStageId })),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'archive_task',
     {
       description: '작업 보관(가역, unarchive_task로 복원).',
@@ -173,7 +182,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       run(() => api.post(`/projects/${projectId}/tasks/${taskNumber}/archive`, undefined)),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'archive_tasks',
     {
       description: '여러 작업 일괄 보관(최대 100). 이미 보관/삭제분은 무시.',
@@ -183,7 +193,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       run(() => api.post(`/projects/${projectId}/tasks/bulk-archive`, { taskNumbers })),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'unarchive_task',
     {
       description: '보관된 작업을 원래 스테이지로 복원.',
@@ -193,7 +204,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       run(() => api.post(`/projects/${projectId}/tasks/${taskNumber}/unarchive`, undefined)),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'unarchive_tasks',
     {
       description: '보관된 작업 일괄 복원(최대 100). 보관 상태가 아닌 번호는 무시.',
@@ -203,7 +215,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       run(() => api.post(`/projects/${projectId}/tasks/bulk-unarchive`, { taskNumbers })),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'restore_tasks',
     {
       description: '소프트 삭제된 작업을 되살린다(보관 해제가 아니라 삭제 취소). delete_task를 되돌릴 때 사용.',
@@ -215,7 +228,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
     async ({ projectId, taskNumbers }) => run(() => api.post(`/projects/${projectId}/tasks/restore`, { taskNumbers })),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'get_archive_stats',
     {
       description: '보관함 통계(보관 작업 수 등).',
@@ -225,7 +239,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
     async ({ projectId }) => run(() => api.get(`/projects/${projectId}/tasks/archive-stats`)),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'delete_task',
     {
       description: '작업 소프트 삭제(restore 가능). 사용자 확인 후 호출 권장.',
@@ -235,7 +250,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
     async ({ projectId, taskNumber }) => run(() => api.delete(`/projects/${projectId}/tasks/${taskNumber}`)),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'create_checklist_item',
     {
       description: '작업에 체크리스트 항목 추가.',
@@ -250,7 +266,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       run(() => api.post(`/projects/${projectId}/tasks/${taskNumber}/checklists`, clean({ title, dueDate }))),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'update_checklist_item',
     {
       description: '체크리스트 항목 수정(완료 토글·제목·마감).',
@@ -267,7 +284,8 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       run(() => api.put(`/projects/${projectId}/tasks/${taskNumber}/checklists/${itemId}`, clean(rest))),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'create_task_note',
     {
       description: '작업에 노트 추가. content는 markdown.',

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defineTool } from './define.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ToodooriApiError, type ToodooriClient } from '../client.js';
 import { clean, run } from '../result.js';
@@ -24,7 +25,8 @@ const KINDS = [
 ] as const;
 
 export function registerStatisticsTools(server: McpServer, api: ToodooriClient): void {
-  server.registerTool(
+  defineTool(
+    server,
     'get_project_statistics',
     {
       description:

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defineTool } from './define.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToodooriClient } from '../client.js';
 import { clean, run } from '../result.js';
@@ -27,7 +28,8 @@ const ruleDefinition = z
  * 무엇이 바뀌는지 확인한 뒤에 부르는 것이 맞다.
  */
 export function registerAutomationTools(server: McpServer, api: ToodooriClient): void {
-  server.registerTool(
+  defineTool(
+    server,
     'list_automations',
     {
       description: '프로젝트의 자동화 규칙 목록. 실행 실패로 꺼진 규칙도 여기 보인다(enabled=false).',
@@ -37,7 +39,8 @@ export function registerAutomationTools(server: McpServer, api: ToodooriClient):
     async ({ projectId }) => run(() => api.get(`/projects/${projectId}/automations`)),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'get_automation',
     {
       description: '자동화 규칙 상세. 꺼진 규칙이면 recentFailedLogs에 최근 실패 사유가 담겨 온다.',
@@ -47,7 +50,8 @@ export function registerAutomationTools(server: McpServer, api: ToodooriClient):
     async ({ projectId, ruleId }) => run(() => api.get(`/projects/${projectId}/automations/${ruleId}`)),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'create_automation',
     {
       description:
@@ -64,7 +68,8 @@ export function registerAutomationTools(server: McpServer, api: ToodooriClient):
     async ({ projectId, ...body }) => run(() => api.post(`/projects/${projectId}/automations`, clean(body))),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'update_automation',
     {
       description: '자동화 규칙 부분 수정. ruleDefinition을 주면 전체 교체된다.',
@@ -82,7 +87,8 @@ export function registerAutomationTools(server: McpServer, api: ToodooriClient):
       run(() => api.patch(`/projects/${projectId}/automations/${ruleId}`, clean(body))),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'toggle_automation',
     {
       description: '자동화 규칙 활성/비활성 뒤집기. 실패로 꺼진 규칙을 원인 해결 후 되살릴 때 쓴다.',
@@ -91,7 +97,8 @@ export function registerAutomationTools(server: McpServer, api: ToodooriClient):
     async ({ projectId, ruleId }) => run(() => api.post(`/projects/${projectId}/automations/${ruleId}/toggle`)),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'delete_automation',
     {
       description: '자동화 규칙 삭제.',
@@ -101,7 +108,8 @@ export function registerAutomationTools(server: McpServer, api: ToodooriClient):
     async ({ projectId, ruleId }) => run(() => api.delete(`/projects/${projectId}/automations/${ruleId}`)),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'trigger_automation',
     {
       description:
@@ -112,7 +120,8 @@ export function registerAutomationTools(server: McpServer, api: ToodooriClient):
     async ({ projectId, ruleId }) => run(() => api.post(`/projects/${projectId}/automations/${ruleId}/trigger`)),
   );
 
-  server.registerTool(
+  defineTool(
+    server,
     'trigger_schedule_automations',
     {
       description:
