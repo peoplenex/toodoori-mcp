@@ -1,0 +1,32 @@
+import { ToodooriApiError } from './client.js';
+
+/** MCP 도구 반환 형식 (텍스트 콘텐츠 한 덩어리) */
+export type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
+
+export function ok(data: unknown): ToolResult {
+  const text = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+  return { content: [{ type: 'text', text }] };
+}
+
+export function fail(e: unknown): ToolResult {
+  if (e instanceof ToodooriApiError) {
+    return {
+      content: [{ type: 'text', text: JSON.stringify({ error: e.message, code: e.code, status: e.status }, null, 2) }],
+      isError: true,
+    };
+  }
+  return { content: [{ type: 'text', text: `예상치 못한 오류: ${(e as Error).message}` }], isError: true };
+}
+
+export async function run(fn: () => Promise<unknown>): Promise<ToolResult> {
+  try {
+    return ok(await fn());
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** undefined 값 제거 (부분 바디 전송용) */
+export function clean<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as Partial<T>;
+}

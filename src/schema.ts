@@ -1,0 +1,62 @@
+import { homedir } from 'node:os';
+import { z } from 'zod';
+
+// ── 공통 입력 스키마 조각 (ID 계약 B1: 출처/종류 명시) ──
+export const projectId = z
+  .string()
+  .describe('인코딩된 projectId. list_projects의 project.id에서만 얻는다(파싱·생성 금지).');
+export const taskNumber = z.number().int().describe('프로젝트 내 작업 번호(전역 id 아님). 참조는 projectId#taskNumber.');
+export const stageId = z.number().int().describe('raw 정수 스테이지 id. get_project_stages/get_project_board에서만 얻는다.');
+export const subProjectIdStr = z.string().describe('인코딩된 subProjectId. list_sub_projects의 id에서만 얻는다.');
+
+export const DATE_FIELDS = [
+  'expectedStart',
+  'expectedEnd',
+  'actualStart',
+  'actualEnd',
+  'created',
+  'updated',
+  'archived',
+] as const;
+export const SORT_FIELDS = [
+  'created',
+  'updated',
+  'priority',
+  'taskNumber',
+  'title',
+  'archived',
+  'expectedStart',
+  'expectedEnd',
+  'actualStart',
+  'actualEnd',
+] as const;
+export const DATE_MATCH = ['range', 'null', 'notNull', 'rangeOrNull'] as const;
+
+/** 텍스트로 디코드해 반환할 MIME (그 외는 바이너리 → 다운로드 URL 반환) */
+export const TEXT_MIME = /^text\/|^application\/(json|xml|x-yaml|yaml|x-ndjson|javascript)\b|\+xml$|\+json$/i;
+
+/** 검색 공통 필터(전역/프로젝트별 공유) */
+export const searchCommon = {
+  keyword: z.string().optional().describe('제목·내용 키워드(부분 일치)'),
+  priorities: z.array(z.number().int()).optional().describe('우선순위 목록(1~5, OR)'),
+  labelIds: z.array(z.number().int()).optional().describe('raw labelId 목록(OR). list_labels에서 획득'),
+  dateField: z.enum(DATE_FIELDS).optional().describe('날짜 필터 대상(마감일=expectedEnd)'),
+  dateFrom: z.string().optional().describe('시작 일시(ISO 8601 date 또는 date-time)'),
+  dateTo: z.string().optional().describe('종료 일시(ISO 8601 date 또는 date-time)'),
+  dateMatch: z
+    .enum(DATE_MATCH)
+    .optional()
+    .describe('range(기간)/null(마감없음 IS NULL)/notNull(있음)/rangeOrNull(기간 내 또는 없음). dateField와 함께'),
+  includeArchived: z.boolean().optional(),
+  archivedOnly: z.boolean().optional(),
+  includeDeleted: z.boolean().optional(),
+  page: z.number().int().optional(),
+  limit: z.number().int().optional().describe('페이지당 항목 수(최대 100)'),
+  sortBy: z.enum(SORT_FIELDS).optional().describe('정렬 필드(expected*/actual*는 날짜순, NULL은 뒤로)'),
+  sortOrder: z.enum(['asc', 'desc']).optional(),
+};
+
+/** 선행 `~`/`~/`를 홈 디렉터리로 확장한다(셸이 아닌 직접 호출 시 ~는 확장되지 않으므로). */
+export function expandHome(p: string): string {
+  return p === '~' || p.startsWith('~/') ? homedir() + p.slice(1) : p;
+}

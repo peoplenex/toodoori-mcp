@@ -3,7 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { loadConfig } from './config.js';
 import { ToodooriClient } from './client.js';
-import { registerTools } from './tools.js';
+import { registerTools } from './tools/index.js';
 import { VERSION } from './version.js';
 
 async function main(): Promise<void> {
