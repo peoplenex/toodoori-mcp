@@ -14,6 +14,18 @@ MCP가 처음이라면 **[docs/HOW-MCP-WORKS.md](docs/HOW-MCP-WORKS.md)** 를 �
 - `TOODOORI_TOOLSETS`: 등록할 도구군을 쉼표로 지정. 미지정 시 계정이 쓸 수 있는 전부.
   값: `core`, `retrospectives`, `workspace`, `attachments`, `statistics`, `automations`, `exports`.
 - `TOODOORI_UPLOAD_ROOTS`: 파일 업로드를 허용할 디렉터리를 콜론으로 구분. 미지정 시 경로 제한 없음(자격 증명 경로 차단은 항상 적용).
+- `TOODOORI_DISABLE_UPDATE_CHECK=1`: 새 버전 확인을 끕니다.
+- `TOODOORI_REGISTRY_URL`: 버전 확인에 쓸 npm 레지스트리(기본 `https://registry.npmjs.org`). 사내 레지스트리를 쓸 때 지정합니다.
+
+## 업데이트 안내
+
+서버가 뜰 때 npm 레지스트리에서 최신 버전을 확인하고, 지금 버전보다 새 것이 있으면 알려줍니다.
+
+- stderr 로그에 한 줄, 그리고 **그 세션의 첫 도구 응답에 한 번** 안내가 붙습니다(매 응답이 아닙니다).
+- 결과는 6시간 캐시합니다. 확인은 3초 안에 끝내며, 실패하거나 네트워크가 막혀 있으면 조용히 넘어갑니다. 서버 기동을 막지 않습니다.
+- 새 버전을 받으려면 클라이언트를 재시작하세요. `npx`가 캐시를 재사용해 그대로면 설정의 args를
+  `"@peoplenexteam/toodoori-mcp@latest"`로 바꾸거나 npx 캐시를 비우면 됩니다.
+- 끄려면 `TOODOORI_DISABLE_UPDATE_CHECK=1`.
 
 ## 설치 (npx)
 

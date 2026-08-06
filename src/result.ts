@@ -1,3 +1,4 @@
+import { takePendingNotice } from './notice.js';
 import { ToodooriApiError } from './client.js';
 
 /** MCP 도구 반환 형식 (텍스트 콘텐츠 한 덩어리) */
@@ -27,11 +28,18 @@ export function fail(e: unknown): ToolResult {
 }
 
 export async function run(fn: () => Promise<unknown>): Promise<ToolResult> {
+  let result: ToolResult;
   try {
-    return ok(await fn());
+    result = ok(await fn());
   } catch (e) {
-    return fail(e);
+    result = fail(e);
   }
+
+  // 업데이트 안내 같은 소식은 첫 응답에 딱 한 번만 얹는다(별도 블록이라 본문 JSON은 그대로).
+  const notice = takePendingNotice();
+  if (notice) result.content.push({ type: 'text', text: notice });
+
+  return result;
 }
 
 /** undefined 값 제거 (부분 바디 전송용) */

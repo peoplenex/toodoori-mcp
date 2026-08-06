@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { startMockApi, type MockApi } from './helpers/mock-server.js';
 
@@ -12,8 +14,20 @@ interface ListedTool {
   annotations?: { title?: string; readOnlyHint?: boolean };
 }
 
-/** MCP 서버를 실제 프로세스로 띄우고 tools/list를 받아온다(프로토콜 그대로). */
-async function listTools(env: Record<string, string>): Promise<{ tools: ListedTool[]; stderr: string }> {
+interface ToolCallResult {
+  content: { type: string; text: string }[];
+  isError?: boolean;
+}
+
+interface RunningServer {
+  call: <T>(method: string, params?: unknown) => Promise<T>;
+  stderr: () => string;
+  waitForStderr: (needle: string, timeoutMs?: number) => Promise<boolean>;
+  kill: () => void;
+}
+
+/** MCP 서버를 실제 프로세스로 띄우고 초기화까지 마친다(프로토콜 그대로). */
+async function startServer(env: Record<string, string>): Promise<RunningServer> {
   const child: ChildProcessWithoutNullStreams = spawn('node', ['--import', 'tsx', ENTRY], {
     env: { ...process.env, ...env },
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -22,37 +36,63 @@ async function listTools(env: Record<string, string>): Promise<{ tools: ListedTo
   let stderr = '';
   child.stderr.on('data', (c: Buffer) => (stderr += c.toString()));
 
-  const send = (msg: unknown): void => void child.stdin.write(`${JSON.stringify(msg)}\n`);
-  send({
-    jsonrpc: '2.0',
-    id: 1,
-    method: 'initialize',
-    params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '0' } },
-  });
-  send({ jsonrpc: '2.0', method: 'notifications/initialized' });
-  send({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
-
-  const tools = await new Promise<ListedTool[]>((resolve, reject) => {
-    let buf = '';
-    const timer = setTimeout(() => reject(new Error(`tools/list 응답 없음. stderr=${stderr}`)), 20_000);
-    child.stdout.on('data', (c: Buffer) => {
-      buf += c.toString();
-      let i: number;
-      while ((i = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, i).trim();
-        buf = buf.slice(i + 1);
-        if (!line) continue;
-        const msg = JSON.parse(line) as { id?: number; result?: { tools?: ListedTool[] } };
-        if (msg.id === 2 && msg.result?.tools) {
-          clearTimeout(timer);
-          resolve(msg.result.tools);
-        }
+  let buf = '';
+  let id = 0;
+  const pending = new Map<number, (value: unknown) => void>();
+  child.stdout.on('data', (c: Buffer) => {
+    buf += c.toString();
+    let i: number;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (!line) continue;
+      const msg = JSON.parse(line) as { id?: number; result?: unknown };
+      if (typeof msg.id === 'number' && pending.has(msg.id)) {
+        pending.get(msg.id)?.(msg.result);
+        pending.delete(msg.id);
       }
-    });
+    }
   });
 
-  child.kill();
-  return { tools, stderr };
+  const call = <T>(method: string, params?: unknown): Promise<T> => {
+    const myId = ++id;
+    const promise = new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`${method} 응답 없음. stderr=${stderr}`)), 20_000);
+      pending.set(myId, (value) => {
+        clearTimeout(timer);
+        resolve(value as T);
+      });
+    });
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: myId, method, params })}\n`);
+    return promise;
+  };
+
+  await call('initialize', {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 't', version: '0' },
+  });
+  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
+
+  const waitForStderr = async (needle: string, timeoutMs = 10_000): Promise<boolean> => {
+    const until = Date.now() + timeoutMs;
+    while (Date.now() < until) {
+      if (stderr.includes(needle)) return true;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return false;
+  };
+
+  return { call, stderr: () => stderr, waitForStderr, kill: () => child.kill() };
+}
+
+/** tools/list만 필요할 때 쓰는 짧은 길 */
+async function listTools(env: Record<string, string>): Promise<{ tools: ListedTool[]; stderr: string }> {
+  const server = await startServer(env);
+  const result = await server.call<{ tools: ListedTool[] }>('tools/list');
+  const stderr = server.stderr();
+  server.kill();
+  return { tools: result.tools, stderr };
 }
 
 /** 자격을 지정한 프로필을 돌려주는 목 API */
@@ -158,6 +198,60 @@ describe('MCP 서버 tools/list', () => {
     assert.ok(names.includes('list_projects'));
     assert.equal(names.includes('list_retrospectives'), false);
     assert.equal(names.includes('get_project_statistics'), false);
+  });
+
+  it('새 버전이 있으면 시작 로그와 첫 도구 응답에 한 번 알린다', async () => {
+    // 프로필과 레지스트리를 같은 목 서버가 받는다(경로로 구분).
+    const mock = await startMockApi((req) => {
+      if (req.url.includes('/latest')) return { json: { version: '99.0.0' } };
+      if (req.url.includes('/user/profile')) {
+        return { json: { success: true, user: { email: 't@example.com', permissions: { features: {}, limits: {} } } } };
+      }
+      return { json: { success: true, data: [] } };
+    });
+    cleanups.push(mock.close);
+
+    const server = await startServer({
+      TOODOORI_PAT: 'tdr_pat_test',
+      TOODOORI_API_BASE: mock.origin,
+      TOODOORI_REGISTRY_URL: mock.origin,
+      // 캐시가 남아 있으면 요청을 건너뛰므로 이 테스트 전용 캐시를 쓴다
+      TMPDIR: join(tmpdir(), `toodoori-update-test-${process.pid}`),
+    });
+
+    const logged = await server.waitForStderr('새 버전이 있습니다');
+    assert.ok(logged, `시작 로그에 안내가 없다. stderr=${server.stderr()}`);
+
+    const first = await server.call<ToolCallResult>('tools/call', { name: 'list_projects', arguments: {} });
+    const second = await server.call<ToolCallResult>('tools/call', { name: 'list_projects', arguments: {} });
+    server.kill();
+
+    assert.equal(first.content.length, 2, '첫 응답에 안내 블록이 붙어야 한다');
+    assert.ok(first.content[1].text.includes('99.0.0'));
+    assert.equal(second.content.length, 1, '두 번째 응답에는 붙지 않아야 한다');
+  });
+
+  it('업데이트 확인을 끄면 레지스트리를 부르지 않는다', async () => {
+    const mock = await startMockApi((req) => {
+      if (req.url.includes('/latest')) return { json: { version: '99.0.0' } };
+      return { json: { success: true, data: [] } };
+    });
+    cleanups.push(mock.close);
+
+    const server = await startServer({
+      TOODOORI_PAT: 'tdr_pat_test',
+      TOODOORI_API_BASE: mock.origin,
+      TOODOORI_REGISTRY_URL: mock.origin,
+      TOODOORI_DISABLE_UPDATE_CHECK: '1',
+    });
+    const result = await server.call<ToolCallResult>('tools/call', { name: 'list_projects', arguments: {} });
+    server.kill();
+
+    assert.equal(result.content.length, 1);
+    assert.equal(
+      mock.requests.some((r) => r.url.includes('/latest')),
+      false,
+    );
   });
 
   it('프로필 조회가 실패해도 도구를 다 등록한다', async () => {

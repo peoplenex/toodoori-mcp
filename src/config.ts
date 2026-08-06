@@ -8,6 +8,10 @@
  * - TOODOORI_MAX_RETRIES  (선택) 일시 오류 재시도 횟수(기본 2)
  * - TOODOORI_TOOLSETS     (선택) 등록할 도구군을 쉼표로 지정(미지정 시 쓸 수 있는 전부)
  * - TOODOORI_UPLOAD_ROOTS (선택) 업로드 허용 디렉터리를 콜론으로 구분(미지정 시 위험 경로만 차단)
+ *
+ * 아래 둘은 update-check.ts가 직접 읽는다(설정 객체를 거치지 않는 독립 관심사).
+ * - TOODOORI_DISABLE_UPDATE_CHECK=1 새 버전 확인을 끈다
+ * - TOODOORI_REGISTRY_URL   (선택) 버전 확인에 쓸 레지스트리(기본 https://registry.npmjs.org)
  */
 export interface McpConfig {
   /** PAT (Authorization: Bearer) */
