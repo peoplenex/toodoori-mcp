@@ -382,7 +382,7 @@ export function registerTools(server: McpServer, api: ToodooriClient): void {
     'upload_task_attachment',
     {
       description:
-        '작업에 파일 첨부. content(텍스트/markdown 내용을 직접) 또는 filePath(로컬 파일 경로) 중 정확히 하나로 전달한다 — base64 인코딩 불필요. 서버에서 ≤10MB, 실행/위험 확장자 차단, MIME 자동 감지. ※ PAT 사용자 역할이 owner/admin/special_user여야 함(아니면 403).',
+        '작업에 파일 첨부. content(텍스트/markdown 내용을 직접) 또는 filePath(로컬 파일 경로) 중 정확히 하나로 전달한다 — base64 인코딩 불필요. 서버가 위험 확장자를 막고 MIME을 감지하며, 크기 한도는 계정 자격(max_attachment_file_size, 기본 10MB)이 정한다. ※ 첨부는 자격 기능이라 attachment 자격이 없는 계정은 403 UPGRADE_REQUIRED.',
       inputSchema: {
         projectId,
         taskNumber,
@@ -437,7 +437,7 @@ export function registerTools(server: McpServer, api: ToodooriClient): void {
     'read_attachment',
     {
       description:
-        '작업 첨부 읽기. text/* 등 텍스트 파일은 내용을 그대로 반환(LLM이 읽음), 바이너리는 다운로드 URL을 반환. attachmentId는 get_task 응답의 attachments[].id.',
+        '작업 첨부 읽기. text/* 등 텍스트 파일은 내용을 그대로 반환(LLM이 읽음), 바이너리는 다운로드 URL을 반환. attachmentId는 get_task 응답의 attachments[].id — attachment 자격이 없으면 get_task 응답에 attachments 자체가 없고 이 도구도 403.',
       inputSchema: {
         projectId,
         taskNumber,
