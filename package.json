@@ -32,7 +32,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "yarn clean && tsc",
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
@@ -43,7 +43,8 @@
     "lint:fix": "eslint src tests --fix",
     "format": "prettier --write \"{src,tests}/**/*.ts\"",
     "format:check": "prettier --check \"{src,tests}/**/*.ts\"",
-    "verify": "yarn typecheck && yarn lint && yarn format:check && yarn test"
+    "verify": "yarn typecheck && yarn lint && yarn format:check && yarn test",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
