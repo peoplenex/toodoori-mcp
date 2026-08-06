@@ -4,7 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToodooriClient } from '../client.js';
 import { clean, run } from '../result.js';
 import { markdownEnvelope, shapeContent } from '../content.js';
-import { contentModeParam, projectId, searchCommon, stageId, taskNumber } from '../schema.js';
+import { contentModeParam, DEFAULT_SEARCH_LIMIT, projectId, searchCommon, stageId, taskNumber } from '../schema.js';
 
 const idem = () => randomUUID();
 
@@ -23,8 +23,13 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ contentMode, ...args }) =>
-      run(async () => shapeContent(await api.post('/tasks/search', clean(args)), contentMode ?? 'preview')),
+    async ({ contentMode, limit, ...args }) =>
+      run(async () =>
+        shapeContent(
+          await api.post('/tasks/search', clean({ ...args, limit: limit ?? DEFAULT_SEARCH_LIMIT })),
+          contentMode ?? 'preview',
+        ),
+      ),
   );
 
   server.registerTool(
@@ -46,9 +51,12 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ projectId, contentMode, ...rest }) =>
+    async ({ projectId, contentMode, limit, ...rest }) =>
       run(async () =>
-        shapeContent(await api.post(`/projects/${projectId}/tasks/search`, clean(rest)), contentMode ?? 'preview'),
+        shapeContent(
+          await api.post(`/projects/${projectId}/tasks/search`, clean({ ...rest, limit: limit ?? DEFAULT_SEARCH_LIMIT })),
+          contentMode ?? 'preview',
+        ),
       ),
   );
 

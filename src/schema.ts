@@ -41,6 +41,14 @@ export const contentModeParam = z
 /** 텍스트로 디코드해 반환할 MIME (그 외는 바이너리 → 다운로드 URL 반환) */
 export const TEXT_MIME = /^text\/|^application\/(json|xml|x-yaml|yaml|x-ndjson|javascript)\b|\+xml$|\+json$/i;
 
+/**
+ * 검색 기본 페이지 크기.
+ *
+ * 서버 기본값은 50이라 LLM이 무심코 부르면 작업 50건이 한 번에 딸려온다.
+ * 대부분의 질문은 상위 몇 건이면 답이 되므로 낮춰 잡고, 필요하면 limit/page로 늘린다.
+ */
+export const DEFAULT_SEARCH_LIMIT = 20;
+
 /** 검색 공통 필터(전역/프로젝트별 공유) */
 export const searchCommon = {
   keyword: z.string().optional().describe('제목·내용 키워드(부분 일치)'),
@@ -56,8 +64,14 @@ export const searchCommon = {
   includeArchived: z.boolean().optional(),
   archivedOnly: z.boolean().optional(),
   includeDeleted: z.boolean().optional(),
-  page: z.number().int().optional(),
-  limit: z.number().int().optional().describe('페이지당 항목 수(최대 100)'),
+  page: z.number().int().min(1).optional(),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe('페이지당 항목 수(기본 20, 최대 100). 더 필요하면 page로 넘긴다'),
   sortBy: z.enum(SORT_FIELDS).optional().describe('정렬 필드(expected*/actual*는 날짜순, NULL은 뒤로)'),
   sortOrder: z.enum(['asc', 'desc']).optional(),
 };
