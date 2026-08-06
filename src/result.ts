@@ -7,7 +7,7 @@ export type ToolResult = { content: { type: 'text'; text: string }[]; isError?: 
  * 도구 응답은 들여쓰기 없이 직렬화한다.
  *
  * LLM은 들여쓰기를 읽지 않지만 토큰은 그대로 낸다. 기본값 검색 한 번(작업 50건)에서
- * 들여쓰기만 24,416자였다 — 전체 70,857자의 34%다.
+ * 들여쓰기만 24,416자였다, 전체 70,857자의 34%다.
  */
 export function ok(data: unknown): ToolResult {
   const text = typeof data === 'string' ? data : JSON.stringify(data);

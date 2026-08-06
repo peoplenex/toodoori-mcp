@@ -11,7 +11,7 @@ export function registerAttachmentTools(server: McpServer, api: ToodooriClient):
     'upload_task_attachment',
     {
       description:
-        '작업에 파일 첨부. content(텍스트/markdown 내용을 직접) 또는 filePath(로컬 파일 경로) 중 정확히 하나로 전달한다 — base64 인코딩 불필요. 서버가 위험 확장자를 막고 MIME을 감지하며, 크기 한도는 계정 자격(max_attachment_file_size, 기본 10MB)이 정한다. ※ 첨부는 자격 기능이라 attachment 자격이 없는 계정은 403 UPGRADE_REQUIRED.',
+        '작업에 파일 첨부. content(텍스트/markdown 내용을 직접) 또는 filePath(로컬 파일 경로) 중 정확히 하나로 전달한다, base64 인코딩 불필요. 서버가 위험 확장자를 막고 MIME을 감지하며, 크기 한도는 계정 자격(max_attachment_file_size, 기본 10MB)이 정한다. ※ 첨부는 자격 기능이라 attachment 자격이 없는 계정은 403 UPGRADE_REQUIRED.',
       inputSchema: {
         projectId,
         taskNumber,
@@ -50,7 +50,7 @@ export function registerAttachmentTools(server: McpServer, api: ToodooriClient):
     'read_attachment',
     {
       description:
-        '작업 첨부 읽기. text/* 등 텍스트 파일은 내용을 그대로 반환(LLM이 읽음), 바이너리는 다운로드 URL을 반환. attachmentId는 get_task 응답의 attachments[].id — attachment 자격이 없으면 get_task 응답에 attachments 자체가 없고 이 도구도 403.',
+        '작업 첨부 읽기. text/* 등 텍스트 파일은 내용을 그대로 반환(LLM이 읽음), 바이너리는 다운로드 URL을 반환. attachmentId는 get_task 응답의 attachments[].id, attachment 자격이 없으면 get_task 응답에 attachments 자체가 없고 이 도구도 403.',
       inputSchema: {
         projectId,
         taskNumber,
@@ -90,7 +90,7 @@ export function registerAttachmentTools(server: McpServer, api: ToodooriClient):
           originalName: meta.originalName,
           mimeType: mime,
           fileSize: meta.fileSize,
-          note: '바이너리 파일 — 텍스트 미반환. download URL로 받으세요.',
+          note: '바이너리 파일, 텍스트 미반환. download URL로 받으세요.',
           download,
         };
       }),

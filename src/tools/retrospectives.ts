@@ -10,7 +10,7 @@ const retrospectiveId = z.number().int().min(1).describe('회고 id(raw 정수).
 const globalTaskIds = z
   .array(z.number().int())
   .max(100)
-  .describe('연결할 작업의 전역 id(tasks.id). search/get_task 응답의 id — taskNumber가 아니다.');
+  .describe('연결할 작업의 전역 id(tasks.id). search/get_task 응답의 id, taskNumber가 아니다.');
 
 /**
  * 회고 도구 (계정 단위 1급 개체).

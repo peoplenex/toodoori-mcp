@@ -4,7 +4,7 @@ import type { McpConfig } from './config.js';
 import { USER_AGENT } from './version.js';
 
 /**
- * toodoori API 에러 — 서버의 단일 에러 엔벨로프(C2) `{ success:false, error, code }`를 보존한다.
+ * toodoori API 에러, 서버의 단일 에러 엔벨로프(C2) `{ success:false, error, code }`를 보존한다.
  * MCP 도구는 이 정보를 그대로 LLM에 전달해 `code`로 자가 교정하게 한다.
  */
 export class ToodooriApiError extends Error {
@@ -61,7 +61,7 @@ export interface RequestOptions {
   noIdempotency?: boolean;
 }
 
-/** 변경 메서드 — 서버 멱등성 미들웨어가 다루는 범위와 같다 */
+/** 변경 메서드, 서버 멱등성 미들웨어가 다루는 범위와 같다 */
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /**
@@ -233,7 +233,7 @@ export class ToodooriClient {
 
   /**
    * 파일을 multipart/form-data로 업로드한다(첨부 업로드 등).
-   * base64 인코딩 없이 raw 바이트를 그대로 전송한다 — 서버 multipart 엔드포인트는 `file` 필드를 기대한다.
+   * base64 인코딩 없이 raw 바이트를 그대로 전송한다, 서버 multipart 엔드포인트는 `file` 필드를 기대한다.
    */
   async postFile<T = unknown>(
     path: string,
@@ -246,7 +246,7 @@ export class ToodooriClient {
 
     let res: Response;
     try {
-      // Content-Type(boundary 포함)은 fetch가 FormData로부터 자동 설정한다 — 수동 지정 금지.
+      // Content-Type(boundary 포함)은 fetch가 FormData로부터 자동 설정한다, 수동 지정 금지.
       res = await fetch(this.buildUrl(path), {
         method: 'POST',
         headers: { Authorization: `Bearer ${this.cfg.pat}`, Accept: 'application/json', 'User-Agent': USER_AGENT },

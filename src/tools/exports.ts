@@ -66,7 +66,7 @@ export function registerExportTools(server: McpServer, api: ToodooriClient): voi
     'list_export_templates',
     {
       description:
-        '내보내기 템플릿 목록. 응답에 지원 변수 목록(knownVariables)과 내장 기본 템플릿(builtinTemplate)이 함께 온다 — 새 템플릿을 만들 때 이걸 베껴 시작한다.',
+        '내보내기 템플릿 목록. 응답에 지원 변수 목록(knownVariables)과 내장 기본 템플릿(builtinTemplate)이 함께 온다, 새 템플릿을 만들 때 이걸 베껴 시작한다.',
       inputSchema: {},
       annotations: { readOnlyHint: true },
     },

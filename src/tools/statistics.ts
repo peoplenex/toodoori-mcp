@@ -28,7 +28,7 @@ export function registerStatisticsTools(server: McpServer, api: ToodooriClient):
     'get_project_statistics',
     {
       description:
-        '프로젝트 통계. kind로 고른다 — daily-history(날짜별 완료 이력, from·to 필수), daily-history-tasks(특정 날짜 완료 작업, date 필수), stage-duration(스테이지 체류), productivity-rhythm(요일·시간대 리듬), label-distribution(라벨 분포), monthly-growth(월별 성장, months), let-go(무늬 내려놓은 자리, from·to 필수). daily-history 외에는 statistics 자격 필요.',
+        '프로젝트 통계. kind로 고른다, daily-history(날짜별 완료 이력, from·to 필수), daily-history-tasks(특정 날짜 완료 작업, date 필수), stage-duration(스테이지 체류), productivity-rhythm(요일·시간대 리듬), label-distribution(라벨 분포), monthly-growth(월별 성장, months), let-go(무늬 내려놓은 자리, from·to 필수). daily-history 외에는 statistics 자격 필요.',
       inputSchema: {
         projectId,
         kind: z.enum(KINDS),

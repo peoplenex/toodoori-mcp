@@ -159,7 +159,7 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
   server.registerTool(
     'archive_task',
     {
-      description: '작업 보관(가역 — unarchive_task로 복원).',
+      description: '작업 보관(가역, unarchive_task로 복원).',
       inputSchema: { projectId, taskNumber },
     },
     async ({ projectId, taskNumber }) =>

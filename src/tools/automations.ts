@@ -116,7 +116,7 @@ export function registerAutomationTools(server: McpServer, api: ToodooriClient):
     'trigger_schedule_automations',
     {
       description:
-        '프로젝트의 스케줄 규칙을 모두 지금 실행한다. 범위가 넓어 되돌리기 어렵다 — 사용자가 명시적으로 요청했을 때만.',
+        '프로젝트의 스케줄 규칙을 모두 지금 실행한다. 범위가 넓어 되돌리기 어렵다, 사용자가 명시적으로 요청했을 때만.',
       inputSchema: { projectId },
       annotations: { destructiveHint: true },
     },
