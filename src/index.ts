@@ -23,9 +23,7 @@ async function main(): Promise<void> {
   // stdout은 MCP 프로토콜 전용 → 로그는 stderr로만.
   // 연결이 안 될 때 사용자가 가장 먼저 보는 줄이라, 진단에 필요한 것을 한 번에 적는다.
   const who = caps.known ? (caps.email ?? '확인됨') : '확인 실패(프로필 조회 불가, user:read 스코프 확인)';
-  console.error(
-    `[toodoori-mcp] v${VERSION} connected · API=${cfg.origin} · 계정=${who} · 도구군=${enabled.join(',')}`,
-  );
+  console.error(`[toodoori-mcp] v${VERSION} connected · API=${cfg.origin} · 계정=${who} · 도구군=${enabled.join(',')}`);
 }
 
 main().catch((err: unknown) => {

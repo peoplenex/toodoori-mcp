@@ -58,7 +58,10 @@ export function registerWorkspaceTools(server: McpServer, api: ToodooriClient): 
     },
     async ({ subProjectId, content }) =>
       run(async () =>
-        shapeContent(await api.post(`/sub-projects/${subProjectId}/notes`, { content: markdownEnvelope(content) }), 'full'),
+        shapeContent(
+          await api.post(`/sub-projects/${subProjectId}/notes`, { content: markdownEnvelope(content) }),
+          'full',
+        ),
       ),
   );
 

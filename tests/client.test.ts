@@ -94,7 +94,10 @@ describe('ToodooriClient', () => {
     const mock = await startMockApi(() => ({ status: 400, json: { success: false, error: '잘못됨', code: 'BAD' } }));
     servers.push(mock.close);
 
-    await assert.rejects(() => new ToodooriClient(mock.config).get('/bad'), (e: ToodooriApiError) => e.code === 'BAD');
+    await assert.rejects(
+      () => new ToodooriClient(mock.config).get('/bad'),
+      (e: ToodooriApiError) => e.code === 'BAD',
+    );
     assert.equal(mock.requests.length, 1);
   });
 

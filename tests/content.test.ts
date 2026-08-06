@@ -93,7 +93,9 @@ describe('envelopeToMarkdown', () => {
   });
 
   it('코드 블록은 언어를 붙여 감싼다', () => {
-    const md = envelopeToMarkdown(tiptap([{ type: 'codeBlock', attrs: { language: 'ts' }, content: [text('const a = 1;')] }]));
+    const md = envelopeToMarkdown(
+      tiptap([{ type: 'codeBlock', attrs: { language: 'ts' }, content: [text('const a = 1;')] }]),
+    );
     assert.equal(md, '```ts\nconst a = 1;\n```');
   });
 

@@ -55,7 +55,10 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       run(async () => {
         await subProjects.assertBelongs(projectId, rest.subProjectId);
         return shapeContent(
-          await api.post(`/projects/${projectId}/tasks/search`, clean({ ...rest, limit: limit ?? DEFAULT_SEARCH_LIMIT })),
+          await api.post(
+            `/projects/${projectId}/tasks/search`,
+            clean({ ...rest, limit: limit ?? DEFAULT_SEARCH_LIMIT }),
+          ),
           contentMode ?? 'preview',
         );
       }),
@@ -157,9 +160,7 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       },
     },
     async ({ projectId, taskNumbers, targetStageId }) =>
-      run(() =>
-        api.post(`/projects/${projectId}/tasks/bulk-move`, { taskNumbers, targetStageId }),
-      ),
+      run(() => api.post(`/projects/${projectId}/tasks/bulk-move`, { taskNumbers, targetStageId })),
   );
 
   server.registerTool(
@@ -211,8 +212,7 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
         taskNumbers: z.array(z.number().int()).min(1).max(100).describe('복원할 작업 번호들'),
       },
     },
-    async ({ projectId, taskNumbers }) =>
-      run(() => api.post(`/projects/${projectId}/tasks/restore`, { taskNumbers })),
+    async ({ projectId, taskNumbers }) => run(() => api.post(`/projects/${projectId}/tasks/restore`, { taskNumbers })),
   );
 
   server.registerTool(

@@ -1,0 +1,57 @@
+# 검증 워크플로우
+#
+# publish.yml은 태그를 밀 때만 돈다. 그래서 main에 들어간 변경이 깨져 있어도
+# 릴리스 순간에야 알게 된다. push/PR마다 타입·린트·포맷·테스트를 돌린다.
+
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Type check, lint, test
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        # engines의 하한(20)과 최신 LTS 양쪽에서 돈다.
+        # 이 서버는 사용자의 npx가 고르는 Node에서 실행되므로 하한이 중요하다.
+        node-version: ['20', '24']
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'yarn'
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Type check
+        run: yarn typecheck
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Format check
+        run: yarn format:check
+
+      - name: Test
+        run: yarn test
+
+      - name: Build
+        run: yarn build

@@ -23,7 +23,12 @@ async function listTools(env: Record<string, string>): Promise<{ tools: ListedTo
   child.stderr.on('data', (c: Buffer) => (stderr += c.toString()));
 
   const send = (msg: unknown): void => void child.stdin.write(`${JSON.stringify(msg)}\n`);
-  send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '0' } } });
+  send({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '0' } },
+  });
   send({ jsonrpc: '2.0', method: 'notifications/initialized' });
   send({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
 
