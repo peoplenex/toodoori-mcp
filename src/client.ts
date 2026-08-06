@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { McpConfig } from './config.js';
 import { USER_AGENT } from './version.js';
@@ -20,8 +21,43 @@ export class ToodooriApiError extends Error {
 export interface RequestOptions {
   query?: Record<string, string | number | boolean | undefined | null>;
   body?: unknown;
-  /** 쓰기 작업 멱등성 키(C1) */
+  /** 멱등성 키를 직접 지정한다. 미지정 시 변경 요청은 인자에서 자동 생성 */
   idempotencyKey?: string;
+  /** 자동 멱등성 키를 끈다(같은 요청을 일부러 여러 번 보내야 할 때) */
+  noIdempotency?: boolean;
+}
+
+/** 변경 메서드 — 서버 멱등성 미들웨어가 다루는 범위와 같다 */
+const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/**
+ * 같은 요청을 두 번 보내도 한 번만 반영되도록, 인자에서 멱등성 키를 만든다.
+ *
+ * 예전에는 호출마다 randomUUID를 새로 만들어 붙였다. 키가 매번 달라지니 재시도든
+ * LLM의 중복 호출이든 서버가 다른 요청으로 보고 두 번 실행했다 - 멱등성 키를
+ * 보내면서 멱등하지 않았다.
+ *
+ * 지금은 (메서드 + 경로 + 본문 + 시간 버킷)의 해시를 쓴다. 시간 버킷을 넣는 이유는
+ * "일부러 같은 걸 또 만들고 싶은" 경우를 막지 않기 위해서다. 2분 안의 같은 요청은
+ * 한 번으로 합쳐지고, 그 뒤의 같은 요청은 새 작업으로 만들어진다.
+ */
+const IDEMPOTENCY_BUCKET_MS = 120_000;
+
+export function computeIdempotencyKey(method: string, path: string, body: unknown, now = Date.now()): string {
+  const bucket = Math.floor(now / IDEMPOTENCY_BUCKET_MS);
+  const payload = `${method} ${path} ${stableStringify(body)} ${bucket}`;
+  return createHash('sha256').update(payload).digest('hex').slice(0, 32);
+}
+
+/** 키 순서가 달라도 같은 해시가 나오도록 정렬해 직렬화한다. */
+function stableStringify(value: unknown): string {
+  if (value === undefined) return '';
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? '';
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(',')}}`;
 }
 
 /**
@@ -62,10 +98,14 @@ export class ToodooriClient {
       'User-Agent': USER_AGENT,
     };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
-    if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
+
+    const idempotencyKey =
+      opts.idempotencyKey ??
+      (MUTATING.has(method) && !opts.noIdempotency ? computeIdempotencyKey(method, path, opts.body) : undefined);
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
 
     // 조회는 언제든 다시 보내도 되고, 변경은 멱등성 키가 있을 때만 안전하다.
-    const retryable = method === 'GET' || Boolean(opts.idempotencyKey);
+    const retryable = method === 'GET' || Boolean(idempotencyKey);
     const maxAttempts = retryable ? this.cfg.maxRetries + 1 : 1;
 
     let lastError: ToodooriApiError | undefined;
@@ -126,8 +166,14 @@ export class ToodooriClient {
 
     // 성공 엔벨로프 { success, data } 면 data를, 아니면 본문 전체를 반환
     const body = json as { success?: boolean; data?: T } | undefined;
-    if (body && typeof body === 'object' && 'data' in body) return body.data as T;
-    return body as T;
+    const data = body && typeof body === 'object' && 'data' in body ? (body.data as T) : (body as T);
+
+    // 서버가 멱등성 키로 이전 응답을 재생했다면 알려준다.
+    // LLM이 "안 만들어졌나?" 하고 한 번 더 시도하는 흐름을 끊기 위해서다.
+    if (res.headers.get('idempotent-replayed') === 'true' && data && typeof data === 'object') {
+      return { ...(data as Record<string, unknown>), _replayed: true } as T;
+    }
+    return data;
   }
 
   get<T = unknown>(path: string, query?: RequestOptions['query']) {

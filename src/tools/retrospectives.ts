@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToodooriClient } from '../client.js';
@@ -75,9 +74,7 @@ export function registerRetrospectiveTools(server: McpServer, api: ToodooriClien
     async ({ content, title, tags, taskIds }) =>
       run(async () =>
         shapeContent(
-          await api.post('/retrospectives', clean({ content: markdownEnvelope(content), title, tags, taskIds }), {
-            idempotencyKey: randomUUID(),
-          }),
+          await api.post('/retrospectives', clean({ content: markdownEnvelope(content), title, tags, taskIds })),
           'full',
         ),
       ),

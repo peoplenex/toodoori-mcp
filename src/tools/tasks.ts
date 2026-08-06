@@ -1,12 +1,9 @@
-import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToodooriClient } from '../client.js';
 import { clean, run } from '../result.js';
 import { markdownEnvelope, shapeContent } from '../content.js';
 import { contentModeParam, DEFAULT_SEARCH_LIMIT, projectId, searchCommon, stageId, taskNumber } from '../schema.js';
-
-const idem = () => randomUUID();
 
 /** 작업 검색/조회/변경 도구 */
 export function registerTaskTools(server: McpServer, api: ToodooriClient): void {
@@ -95,10 +92,7 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       run(() =>
         api.post(
           `/projects/${projectId}/tasks`,
-          clean({ ...rest, content: content ? markdownEnvelope(content) : undefined }),
-          {
-            idempotencyKey: idem(),
-          },
+          clean({ ...rest, content: content ? markdownEnvelope(content) : undefined })
         ),
       ),
   );
@@ -131,7 +125,6 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
             ...rest,
             content: content === undefined ? undefined : content === null ? null : markdownEnvelope(content),
           }),
-          { idempotencyKey: idem() },
         ),
       ),
   );
@@ -144,7 +137,7 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       inputSchema: { projectId, taskNumber, stageId: stageId.describe('목적지 스테이지 raw id') },
     },
     async ({ projectId, taskNumber, stageId }) =>
-      run(() => api.put(`/projects/${projectId}/tasks/${taskNumber}/move`, { stageId }, { idempotencyKey: idem() })),
+      run(() => api.put(`/projects/${projectId}/tasks/${taskNumber}/move`, { stageId })),
   );
 
   server.registerTool(
@@ -159,7 +152,7 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
     },
     async ({ projectId, taskNumbers, targetStageId }) =>
       run(() =>
-        api.post(`/projects/${projectId}/tasks/bulk-move`, { taskNumbers, targetStageId }, { idempotencyKey: idem() }),
+        api.post(`/projects/${projectId}/tasks/bulk-move`, { taskNumbers, targetStageId }),
       ),
   );
 
@@ -170,7 +163,7 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       inputSchema: { projectId, taskNumber },
     },
     async ({ projectId, taskNumber }) =>
-      run(() => api.post(`/projects/${projectId}/tasks/${taskNumber}/archive`, undefined, { idempotencyKey: idem() })),
+      run(() => api.post(`/projects/${projectId}/tasks/${taskNumber}/archive`, undefined)),
   );
 
   server.registerTool(
@@ -180,7 +173,7 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       inputSchema: { projectId, taskNumbers: z.array(z.number().int()).max(100) },
     },
     async ({ projectId, taskNumbers }) =>
-      run(() => api.post(`/projects/${projectId}/tasks/bulk-archive`, { taskNumbers }, { idempotencyKey: idem() })),
+      run(() => api.post(`/projects/${projectId}/tasks/bulk-archive`, { taskNumbers })),
   );
 
   server.registerTool(
@@ -190,7 +183,7 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       inputSchema: { projectId, taskNumber },
     },
     async ({ projectId, taskNumber }) =>
-      run(() => api.post(`/projects/${projectId}/tasks/${taskNumber}/unarchive`, undefined, { idempotencyKey: idem() })),
+      run(() => api.post(`/projects/${projectId}/tasks/${taskNumber}/unarchive`, undefined)),
   );
 
   server.registerTool(
@@ -200,7 +193,7 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       inputSchema: { projectId, taskNumbers: z.array(z.number().int()).max(100) },
     },
     async ({ projectId, taskNumbers }) =>
-      run(() => api.post(`/projects/${projectId}/tasks/bulk-unarchive`, { taskNumbers }, { idempotencyKey: idem() })),
+      run(() => api.post(`/projects/${projectId}/tasks/bulk-unarchive`, { taskNumbers })),
   );
 
   server.registerTool(
@@ -213,7 +206,7 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       },
     },
     async ({ projectId, taskNumbers }) =>
-      run(() => api.post(`/projects/${projectId}/tasks/restore`, { taskNumbers }, { idempotencyKey: idem() })),
+      run(() => api.post(`/projects/${projectId}/tasks/restore`, { taskNumbers })),
   );
 
   server.registerTool(
