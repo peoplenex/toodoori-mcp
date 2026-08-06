@@ -2,9 +2,16 @@ import { homedir } from 'node:os';
 import { z } from 'zod';
 
 // ── 공통 입력 스키마 조각 (ID 계약 B1: 출처/종류 명시) ──
+/**
+ * 프로젝트는 사용자당 하나라서 생략할 수 있다.
+ *
+ * 필수로 두면 LLM이 무엇을 하든 list_projects부터 부르고, 사용자에게 물을 이유가 없는
+ * 질문("어느 프로젝트요?")까지 하게 된다. 생략하면 서버가 알아서 채운다.
+ */
 export const projectId = z
   .string()
-  .describe('인코딩된 projectId. list_projects의 project.id에서만 얻는다(파싱·생성 금지).');
+  .optional()
+  .describe('인코딩 projectId. 생략하면 내 프로젝트가 자동으로 쓰인다(프로젝트가 여러 개일 때만 지정).');
 export const taskNumber = z
   .number()
   .int()

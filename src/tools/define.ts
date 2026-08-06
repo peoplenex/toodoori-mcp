@@ -1,6 +1,7 @@
 import type { McpServer, ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import type { ZodRawShape } from 'zod';
+import { fail } from '../result.js';
 
 /**
  * 도구 표시 이름.
@@ -118,7 +119,20 @@ const IDEMPOTENT = new Set([
 ]);
 
 /**
- * registerTool을 감싸 annotations를 채운다.
+ * 프로젝트 자동 선택기.
+ *
+ * projectId를 받는 도구가 30개가 넘는데, 프로젝트는 사용자당 하나다. 핸들러마다
+ * 채우는 코드를 넣으면 빠뜨리는 곳이 생기므로 등록 지점 한 곳에서 처리한다.
+ * tools/index.ts가 서버를 만들 때 넣어 준다.
+ */
+let projectResolver: { resolve(given?: string | null): Promise<string> } | null = null;
+
+export function setProjectResolver(resolver: { resolve(given?: string | null): Promise<string> } | null): void {
+  projectResolver = resolver;
+}
+
+/**
+ * registerTool을 감싸 annotations를 채우고, projectId를 대신 메운다.
  *
  * 도구마다 손으로 적으면 빠뜨리기 쉽고, 이름과 설명이 흩어져 있으면 표기가
  * 갈린다. 표시 이름은 한곳에 모아두고 등록 시점에 합친다.
@@ -137,7 +151,30 @@ export function defineTool<Args extends ZodRawShape>(
     ...(config.annotations ?? {}),
   };
 
-  server.registerTool(name, { ...config, annotations }, handler);
+  // projectId를 받는 도구는 호출 직전에 빈 값을 채운다.
+  const takesProject = Boolean(config.inputSchema && 'projectId' in config.inputSchema);
+  const wrapped = takesProject ? (withResolvedProject(handler) as ToolCallback<Args>) : handler;
+
+  server.registerTool(name, { ...config, annotations }, wrapped);
+}
+
+/**
+ * projectId가 비어 있으면 채워서 원래 핸들러를 부른다.
+ *
+ * 프로젝트가 없거나 여러 개면 선택기가 던진다. 그대로 새어 나가면 SDK 수준 오류가 되어
+ * code·hint가 사라지므로, 도구 오류 형식(fail)으로 바꿔 LLM이 읽게 한다.
+ */
+function withResolvedProject<Args extends ZodRawShape>(handler: ToolCallback<Args>): ToolCallback<Args> {
+  return (async (args: Record<string, unknown>, extra: unknown) => {
+    if (projectResolver) {
+      try {
+        args.projectId = await projectResolver.resolve(args.projectId as string | undefined);
+      } catch (e) {
+        return fail(e);
+      }
+    }
+    return (handler as (a: unknown, e: unknown) => unknown)(args, extra);
+  }) as ToolCallback<Args>;
 }
 
 /** 표시 이름이 빠진 도구를 찾는다(테스트에서 사용). */

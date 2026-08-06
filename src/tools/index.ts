@@ -1,6 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToodooriClient } from '../client.js';
 import { hasFeature, type AccountCapabilities } from '../capabilities.js';
+import { ProjectResolver } from '../lookup.js';
+import { setProjectResolver } from './define.js';
 import { registerProjectTools } from './projects.js';
 import { registerTaskTools } from './tasks.js';
 import { registerLabelTools } from './labels.js';
@@ -37,6 +39,9 @@ export function registerTools(
   caps: AccountCapabilities,
   requested: string[] = [],
 ): Toolset[] {
+  // 프로젝트는 사용자당 하나다. projectId를 생략한 호출을 등록 지점에서 채운다.
+  setProjectResolver(new ProjectResolver(api));
+
   const wanted = new Set<string>(requested.length ? requested : TOOLSETS);
   const enabled: Toolset[] = [];
 

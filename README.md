@@ -103,7 +103,7 @@ claude mcp add --scope user toodoori -- npx -y @peoplenexteam/toodoori-mcp
 계정 자격과 `TOODOORI_TOOLSETS`에 따라 실제 등록 개수는 달라집니다.
 
 - **core (23)**
-  - 조회: `list_projects` · `get_project_board` · `get_project_stages` · `search_all_tasks` · `search_tasks` · `get_task` · `get_archive_stats` · `list_labels` · `list_sub_projects` · `get_sub_project`
+  - 조회: `list_projects`(대개 부를 일 없음) · `get_project_board` · `get_project_stages` · `search_all_tasks` · `search_tasks` · `get_task` · `get_archive_stats` · `list_labels` · `list_sub_projects` · `get_sub_project`
   - 작업: `create_task` · `update_task` · `move_task` · `move_tasks` · `archive_task` · `archive_tasks` · `unarchive_task` · `unarchive_tasks` · `restore_tasks` · `delete_task`
   - 딸린 것: `create_checklist_item` · `update_checklist_item` · `create_task_note` · `create_label` · `update_task_labels` · `update_sub_project`
 - **retrospectives (8)**: `list_retrospectives` · `get_retrospective` · `create_retrospective` · `update_retrospective` · `delete_retrospective` · `export_retrospective` · `attach_file_to_retrospective` · `get_retrospective_attachment_url`
@@ -123,7 +123,10 @@ claude mcp add --scope user toodoori -- npx -y @peoplenexteam/toodoori-mcp
 
 ## 규약
 
-- **ID**: `projectId`/`subProjectId`는 인코딩 문자열(목록 도구의 `id`에서만 획득, 파싱 금지).
+- **projectId는 생략합니다**: 프로젝트는 사용자당 하나라, 도구에 `projectId`를 넘기지 않으면 서버가 알아서 내 프로젝트를 씁니다.
+  `list_projects`를 먼저 부를 필요도, 사용자에게 어느 프로젝트인지 물을 필요도 없습니다.
+  프로젝트가 여러 개인 계정에서만 `PROJECT_AMBIGUOUS`와 함께 후보를 알려주며 지정을 요구합니다.
+- **ID**: `subProjectId`는 인코딩 문자열(목록 도구의 `id`에서만 획득, 파싱 금지).
   종류가 달라도 문자열이 같을 수 있습니다(프로젝트 1과 하위 프로젝트 1이 동일). 반드시 해당 목록 도구가 준 값을 쓰세요.
   `stageId`/`labelId`는 raw 정수, `taskNumber`는 프로젝트별 번호입니다.
 - **콘텐츠**: 쓰기는 **markdown 문자열**로 보내고, 읽기도 markdown으로 돌려받습니다.

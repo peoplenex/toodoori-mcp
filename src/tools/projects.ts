@@ -11,7 +11,8 @@ export function registerProjectTools(server: McpServer, api: ToodooriClient): vo
     server,
     'list_projects',
     {
-      description: '내 프로젝트 목록. 응답 project.id가 이후 모든 projectId의 유일한 출처.',
+      description:
+        '내 프로젝트 목록. 프로젝트는 보통 하나뿐이고 다른 도구가 알아서 잡으므로, 이 도구를 먼저 부를 필요는 없다. 이름을 확인하거나 프로젝트가 여러 개일 때만 쓴다.',
       inputSchema: {},
       annotations: { readOnlyHint: true },
     },

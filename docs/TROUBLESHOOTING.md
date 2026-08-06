@@ -159,7 +159,9 @@ flowchart TD
 ### C. 특정 도구만 실패
 
 - **4xx 검증 에러**: 에러 엔벨로프 `{ error, code, status, hint }`의 `code`와 `hint`를 보고 입력을 교정합니다. **4xx는 재시도 금지**(같은 입력이면 또 실패).
-- **ID 규약 위반**: `projectId`/`subProjectId`는 목록 도구의 `id`에서 받은 **인코딩 문자열 그대로** 사용(직접 파싱/생성 금지).
+- **`PROJECT_AMBIGUOUS`**: 프로젝트가 둘 이상인 계정입니다. 평소에는 `projectId`를 생략하면 자동으로 잡히지만,
+  이때는 어느 프로젝트인지 지정해야 합니다. 오류 메시지에 후보가 함께 옵니다.
+- **ID 규약 위반**: `subProjectId`는 목록 도구의 `id`에서 받은 **인코딩 문자열 그대로** 사용(직접 파싱/생성 금지).
   종류가 달라도 문자열이 같을 수 있습니다(프로젝트 1과 하위 프로젝트 1이 동일). `subProjectId` 자리에 `projectId`를 넣으면
   `SUB_PROJECT_MISMATCH`로 막고 고를 수 있는 값을 함께 알려줍니다. `stageId`/`labelId`는 raw 정수, `taskNumber`는 프로젝트별 번호.
 - **`403 UPGRADE_REQUIRED`**: 계정 자격에 없는 기능(첨부·자동화·내보내기·통계)입니다. 자격이 없으면 시작할 때 해당 도구를 등록하지 않으므로,

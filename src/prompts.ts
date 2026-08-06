@@ -79,7 +79,7 @@ export function registerPrompts(server: McpServer): void {
       title: '프로젝트 정리',
       description: '보드 상태와 브리프를 함께 읽고 쌓인 곳과 멈춘 곳을 짚는다.',
       argsSchema: {
-        projectId: z.string().describe('인코딩 projectId (list_projects의 id)'),
+        projectId: z.string().optional().describe('생략하면 내 프로젝트를 쓴다(프로젝트가 여러 개일 때만 지정)'),
       },
     },
     ({ projectId }) => ({
@@ -89,7 +89,7 @@ export function registerPrompts(server: McpServer): void {
           content: {
             type: 'text',
             text: [
-              `프로젝트 ${projectId}의 상태를 정리해줘.`,
+              projectId ? `프로젝트 ${projectId}의 상태를 정리해줘.` : '내 프로젝트 상태를 정리해줘.',
               '',
               '1. get_project_brief로 이 프로젝트가 무엇을 목표로 하는지 먼저 읽는다.',
               '2. get_project_board로 스테이지별 분포를 본다.',

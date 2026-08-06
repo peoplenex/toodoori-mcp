@@ -200,6 +200,65 @@ describe('MCP 서버 tools/list', () => {
     assert.equal(names.includes('get_project_statistics'), false);
   });
 
+  it('projectId를 생략해도 내 프로젝트로 호출한다', async () => {
+    const mock = await startMockApi((req) => {
+      if (req.url.includes('/user/profile')) {
+        return { json: { success: true, user: { email: 't@example.com', permissions: { features: {}, limits: {} } } } };
+      }
+      if (req.url.endsWith('/api/v1/projects')) {
+        return { json: { success: true, data: [{ id: 'UkLWZg', name: '나의 첫 프로젝트' }] } };
+      }
+      return { json: { success: true, data: [] } };
+    });
+    cleanups.push(mock.close);
+
+    const server = await startServer({ TOODOORI_PAT: 'tdr_pat_test', TOODOORI_API_BASE: mock.origin });
+    const result = await server.call<ToolCallResult>('tools/call', {
+      name: 'get_project_stages',
+      arguments: {},
+    });
+    server.kill();
+
+    assert.equal(result.isError, undefined, `오류: ${result.content[0]?.text}`);
+    // 생략한 projectId가 채워져 실제 경로에 들어갔는지 본다
+    assert.ok(
+      mock.requests.some((r) => r.url === '/api/v1/projects/UkLWZg/stages'),
+      `요청 경로들: ${mock.requests.map((r) => r.url).join(', ')}`,
+    );
+  });
+
+  it('프로젝트가 여러 개면 어느 것인지 물어보게 한다', async () => {
+    const mock = await startMockApi((req) => {
+      if (req.url.includes('/user/profile')) {
+        return { json: { success: true, user: { email: 't@example.com', permissions: { features: {}, limits: {} } } } };
+      }
+      if (req.url.endsWith('/api/v1/projects')) {
+        return {
+          json: {
+            success: true,
+            data: [
+              { id: 'AAA111', name: '일' },
+              { id: 'BBB222', name: '이' },
+            ],
+          },
+        };
+      }
+      return { json: { success: true, data: [] } };
+    });
+    cleanups.push(mock.close);
+
+    const server = await startServer({ TOODOORI_PAT: 'tdr_pat_test', TOODOORI_API_BASE: mock.origin });
+    const result = await server.call<ToolCallResult>('tools/call', {
+      name: 'get_project_stages',
+      arguments: {},
+    });
+    server.kill();
+
+    assert.equal(result.isError, true);
+    assert.ok(result.content[0].text.includes('PROJECT_AMBIGUOUS'));
+    assert.ok(result.content[0].text.includes('AAA111'));
+  });
+
   it('새 버전이 있으면 시작 로그와 첫 도구 응답에 한 번 알린다', async () => {
     // 프로필과 레지스트리를 같은 목 서버가 받는다(경로로 구분).
     const mock = await startMockApi((req) => {
