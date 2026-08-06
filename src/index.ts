@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { SanitizingStdioServerTransport } from './transport.js';
 import { loadConfig } from './config.js';
 import { ToodooriClient } from './client.js';
 import { registerTools } from './tools/index.js';
@@ -13,7 +13,7 @@ async function main(): Promise<void> {
   const server = new McpServer({ name: 'toodoori-mcp', version: VERSION });
   registerTools(server, api);
 
-  const transport = new StdioServerTransport();
+  const transport = new SanitizingStdioServerTransport();
   await server.connect(transport);
 
   // stdout은 MCP 프로토콜 전용 → 로그는 stderr로만
