@@ -5,9 +5,17 @@ import { z } from 'zod';
 export const projectId = z
   .string()
   .describe('인코딩된 projectId. list_projects의 project.id에서만 얻는다(파싱·생성 금지).');
-export const taskNumber = z.number().int().describe('프로젝트 내 작업 번호(전역 id 아님). 참조는 projectId#taskNumber.');
+export const taskNumber = z
+  .number()
+  .int()
+  .min(1)
+  .describe('프로젝트 내 작업 번호(전역 id 아님). 참조는 projectId#taskNumber.');
 export const stageId = z.number().int().describe('raw 정수 스테이지 id. get_project_stages/get_project_board에서만 얻는다.');
-export const subProjectIdStr = z.string().describe('인코딩된 subProjectId. list_sub_projects의 id에서만 얻는다.');
+export const subProjectIdStr = z
+  .string()
+  .describe(
+    '인코딩된 subProjectId. list_sub_projects의 id에서만 얻는다. 종류가 달라도 문자열이 같을 수 있으니(프로젝트 1과 하위 프로젝트 1이 동일) projectId를 여기 넣지 않는다.',
+  );
 
 export const DATE_FIELDS = [
   'expectedStart',

@@ -4,9 +4,12 @@ import type { ToodooriClient } from '../client.js';
 import { clean, run } from '../result.js';
 import { markdownEnvelope, shapeContent } from '../content.js';
 import { contentModeParam, DEFAULT_SEARCH_LIMIT, projectId, searchCommon, stageId, taskNumber } from '../schema.js';
+import { SubProjectIndex } from '../lookup.js';
 
 /** 작업 검색/조회/변경 도구 */
 export function registerTaskTools(server: McpServer, api: ToodooriClient): void {
+  const subProjects = new SubProjectIndex(api);
+
   // ════════════ 읽기 ════════════
   server.registerTool(
     'search_all_tasks',
@@ -49,12 +52,13 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       annotations: { readOnlyHint: true },
     },
     async ({ projectId, contentMode, limit, ...rest }) =>
-      run(async () =>
-        shapeContent(
+      run(async () => {
+        await subProjects.assertBelongs(projectId, rest.subProjectId);
+        return shapeContent(
           await api.post(`/projects/${projectId}/tasks/search`, clean({ ...rest, limit: limit ?? DEFAULT_SEARCH_LIMIT })),
           contentMode ?? 'preview',
-        ),
-      ),
+        );
+      }),
   );
 
   server.registerTool(
@@ -89,12 +93,13 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       },
     },
     async ({ projectId, content, ...rest }) =>
-      run(() =>
-        api.post(
+      run(async () => {
+        await subProjects.assertBelongs(projectId, rest.subProjectId);
+        return api.post(
           `/projects/${projectId}/tasks`,
-          clean({ ...rest, content: content ? markdownEnvelope(content) : undefined })
-        ),
-      ),
+          clean({ ...rest, content: content ? markdownEnvelope(content) : undefined }),
+        );
+      }),
   );
 
   server.registerTool(
@@ -118,15 +123,16 @@ export function registerTaskTools(server: McpServer, api: ToodooriClient): void 
       },
     },
     async ({ projectId, taskNumber, content, ...rest }) =>
-      run(() =>
-        api.put(
+      run(async () => {
+        await subProjects.assertBelongs(projectId, rest.subProjectId);
+        return api.put(
           `/projects/${projectId}/tasks/${taskNumber}`,
           clean({
             ...rest,
             content: content === undefined ? undefined : content === null ? null : markdownEnvelope(content),
           }),
-        ),
-      ),
+        );
+      }),
   );
 
   server.registerTool(
