@@ -5,6 +5,7 @@ import { registerTaskTools } from './tasks.js';
 import { registerLabelTools } from './labels.js';
 import { registerSubProjectTools } from './sub-projects.js';
 import { registerAttachmentTools } from './attachments.js';
+import { registerRetrospectiveTools } from './retrospectives.js';
 
 /** 모든 도구를 등록한다. */
 export function registerTools(server: McpServer, api: ToodooriClient): void {
@@ -13,4 +14,5 @@ export function registerTools(server: McpServer, api: ToodooriClient): void {
   registerLabelTools(server, api);
   registerSubProjectTools(server, api);
   registerAttachmentTools(server, api);
+  registerRetrospectiveTools(server, api);
 }

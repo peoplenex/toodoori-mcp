@@ -1,10 +1,9 @@
-import { readFile } from 'node:fs/promises';
-import { basename } from 'node:path';
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ToodooriApiError, type ToodooriClient } from '../client.js';
 import { run } from '../result.js';
-import { expandHome, projectId, taskNumber, TEXT_MIME } from '../schema.js';
+import { projectId, taskNumber, TEXT_MIME } from '../schema.js';
+import { resolveUpload } from '../upload.js';
 
 /** 작업 첨부 도구 (attachment 자격 필요) */
 export function registerAttachmentTools(server: McpServer, api: ToodooriClient): void {
@@ -36,30 +35,12 @@ export function registerAttachmentTools(server: McpServer, api: ToodooriClient):
     },
     async ({ projectId, taskNumber, content, filePath, originalName, mimeType }) =>
       run(async () => {
-        // content | filePath 중 정확히 하나 (XOR)
-        if ((content === undefined) === (filePath === undefined)) {
-          throw new ToodooriApiError(400, 'VALIDATION_ERROR', 'content 또는 filePath 중 정확히 하나를 전달하세요.');
-        }
-
-        let bytes: Uint8Array;
-        let name: string | undefined = originalName;
-
-        if (content !== undefined) {
-          if (!name) {
-            throw new ToodooriApiError(400, 'VALIDATION_ERROR', 'content 사용 시 originalName(확장자 포함)이 필요합니다.');
-          }
-          bytes = Buffer.from(content, 'utf8');
-        } else {
-          const resolved = expandHome(filePath!);
-          try {
-            bytes = await readFile(resolved);
-          } catch (err) {
-            throw new ToodooriApiError(400, 'FILE_READ_ERROR', `파일을 읽을 수 없습니다(${resolved}): ${(err as Error).message}`);
-          }
-          name = name ?? basename(resolved);
-        }
-
-        return api.postFile(`/projects/${projectId}/tasks/${taskNumber}/attachments`, { bytes, filename: name!, mimeType });
+        const file = await resolveUpload({ content, filePath, originalName });
+        return api.postFile(`/projects/${projectId}/tasks/${taskNumber}/attachments`, {
+          bytes: file.bytes,
+          filename: file.filename,
+          mimeType,
+        });
       }),
   );
 
