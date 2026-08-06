@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict';
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { after, describe, it } from 'node:test';
+import { startMockApi, type MockApi } from './helpers/mock-server.js';
+
+const ENTRY = fileURLToPath(new URL('../src/index.ts', import.meta.url));
+
+interface ListedTool {
+  name: string;
+  inputSchema: unknown;
+  annotations?: { title?: string; readOnlyHint?: boolean };
+}
+
+/** MCP 서버를 실제 프로세스로 띄우고 tools/list를 받아온다(프로토콜 그대로). */
+async function listTools(env: Record<string, string>): Promise<{ tools: ListedTool[]; stderr: string }> {
+  const child: ChildProcessWithoutNullStreams = spawn('node', ['--import', 'tsx', ENTRY], {
+    env: { ...process.env, ...env },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+
+  let stderr = '';
+  child.stderr.on('data', (c: Buffer) => (stderr += c.toString()));
+
+  const send = (msg: unknown): void => void child.stdin.write(`${JSON.stringify(msg)}\n`);
+  send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '0' } } });
+  send({ jsonrpc: '2.0', method: 'notifications/initialized' });
+  send({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+
+  const tools = await new Promise<ListedTool[]>((resolve, reject) => {
+    let buf = '';
+    const timer = setTimeout(() => reject(new Error(`tools/list 응답 없음. stderr=${stderr}`)), 20_000);
+    child.stdout.on('data', (c: Buffer) => {
+      buf += c.toString();
+      let i: number;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line) continue;
+        const msg = JSON.parse(line) as { id?: number; result?: { tools?: ListedTool[] } };
+        if (msg.id === 2 && msg.result?.tools) {
+          clearTimeout(timer);
+          resolve(msg.result.tools);
+        }
+      }
+    });
+  });
+
+  child.kill();
+  return { tools, stderr };
+}
+
+/** 자격을 지정한 프로필을 돌려주는 목 API */
+function profileApi(features: Record<string, boolean>): Promise<MockApi> {
+  return startMockApi((req) => {
+    if (req.url.includes('/user/profile')) {
+      return { json: { success: true, user: { email: 'tester@example.com', permissions: { features, limits: {} } } } };
+    }
+    return { json: { success: true, data: {} } };
+  });
+}
+
+describe('MCP 서버 tools/list', () => {
+  const cleanups: Array<() => Promise<void>> = [];
+  after(async () => {
+    for (const close of cleanups) await close();
+  });
+
+  it('스키마에 안전정수 경계가 남지 않는다', async () => {
+    const mock = await profileApi({ attachment: true, automation: true, export: true });
+    cleanups.push(mock.close);
+
+    const { tools } = await listTools({ TOODOORI_PAT: 'tdr_pat_test', TOODOORI_API_BASE: mock.origin });
+    const serialized = JSON.stringify(tools);
+
+    assert.equal(serialized.includes('9007199254740991'), false);
+    // 사람이 지정한 경계는 남아야 한다 (priority 1~5)
+    assert.ok(serialized.includes('"maximum":5'));
+  });
+
+  it('핵심 도구가 등록된다', async () => {
+    const mock = await profileApi({ attachment: true, automation: true, export: true });
+    cleanups.push(mock.close);
+
+    const { tools } = await listTools({ TOODOORI_PAT: 'tdr_pat_test', TOODOORI_API_BASE: mock.origin });
+    const names = tools.map((t) => t.name);
+
+    for (const expected of [
+      'list_projects',
+      'search_all_tasks',
+      'get_task',
+      'create_task',
+      'unarchive_task',
+      'restore_tasks',
+      'list_retrospectives',
+      'create_retrospective',
+      'get_project_brief',
+      'list_task_relations',
+      'get_project_statistics',
+    ]) {
+      assert.ok(names.includes(expected), `${expected}이 없다`);
+    }
+  });
+
+  it('자격이 없는 기능의 도구는 등록하지 않는다', async () => {
+    const mock = await profileApi({ attachment: false, automation: false, export: false });
+    cleanups.push(mock.close);
+
+    const { tools } = await listTools({ TOODOORI_PAT: 'tdr_pat_test', TOODOORI_API_BASE: mock.origin });
+    const names = tools.map((t) => t.name);
+
+    assert.equal(names.includes('upload_task_attachment'), false);
+    assert.equal(names.includes('list_automations'), false);
+    assert.equal(names.includes('export_tasks'), false);
+    // 자격과 무관한 도구는 그대로 있다
+    assert.ok(names.includes('search_all_tasks'));
+  });
+
+  it('TOODOORI_TOOLSETS로 도구군을 고를 수 있다', async () => {
+    const mock = await profileApi({ attachment: true, automation: true, export: true });
+    cleanups.push(mock.close);
+
+    const { tools } = await listTools({
+      TOODOORI_PAT: 'tdr_pat_test',
+      TOODOORI_API_BASE: mock.origin,
+      TOODOORI_TOOLSETS: 'core',
+    });
+    const names = tools.map((t) => t.name);
+
+    assert.ok(names.includes('list_projects'));
+    assert.equal(names.includes('list_retrospectives'), false);
+    assert.equal(names.includes('get_project_statistics'), false);
+  });
+
+  it('프로필 조회가 실패해도 도구를 다 등록한다', async () => {
+    const mock = await startMockApi((req) =>
+      req.url.includes('/user/profile')
+        ? { status: 403, json: { success: false, error: '스코프 없음', code: 'INSUFFICIENT_SCOPE' } }
+        : { json: { success: true, data: {} } },
+    );
+    cleanups.push(mock.close);
+
+    const { tools, stderr } = await listTools({ TOODOORI_PAT: 'tdr_pat_test', TOODOORI_API_BASE: mock.origin });
+    const names = tools.map((t) => t.name);
+
+    assert.ok(names.includes('upload_task_attachment'));
+    assert.ok(stderr.includes('확인 실패'), '시작 로그에 확인 실패를 남긴다');
+  });
+});

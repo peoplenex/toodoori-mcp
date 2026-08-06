@@ -64,7 +64,6 @@ function nodeToMarkdown(node: Json, depth = 0): string {
   if (!node || typeof node !== 'object') return '';
   const type = node.type;
   const attrs = (node.attrs ?? {}) as Json;
-  const indent = '  '.repeat(depth);
 
   switch (type) {
     case 'text':
@@ -99,8 +98,9 @@ function nodeToMarkdown(node: Json, depth = 0): string {
           const marker = type === 'orderedList' ? `${start + i}.` : '-';
           const body = nodeToMarkdown(item, depth + 1);
           const [first, ...rest] = body.split('\n');
-          // 첫 줄에 마커, 이어지는 줄은 마커 폭만큼 들여쓴다
-          return [`${indent}${marker} ${first}`, ...rest.map((l) => (l ? `${indent}  ${l}` : l))].join('\n');
+          // 첫 줄에 마커, 이어지는 줄(중첩 목록 포함)은 두 칸 들여쓴다.
+          // 중첩 깊이는 이 들여쓰기가 겹쳐 쌓이면서 표현되므로 여기서 depth를 또 곱하지 않는다.
+          return [`${marker} ${first}`, ...rest.map((l) => (l ? `  ${l}` : l))].join('\n');
         })
         .join('\n');
     }
@@ -109,7 +109,7 @@ function nodeToMarkdown(node: Json, depth = 0): string {
       return items
         .map((item) => {
           const checked = ((item.attrs ?? {}) as Json).checked === true;
-          return `${indent}- [${checked ? 'x' : ' '}] ${nodeToMarkdown(item, depth + 1).trim()}`;
+          return `- [${checked ? 'x' : ' '}] ${nodeToMarkdown(item, depth + 1).trim()}`;
         })
         .join('\n');
     }
