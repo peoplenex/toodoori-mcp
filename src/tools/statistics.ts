@@ -38,7 +38,15 @@ export function registerStatisticsTools(server: McpServer, api: ToodooriClient):
         to: z.string().optional().describe('종료일 YYYY-MM-DD'),
         date: z.string().optional().describe('daily-history-tasks 전용, YYYY-MM-DD'),
         months: z.number().int().min(1).max(12).optional().describe('monthly-growth 전용(기본 3)'),
-        timezone: z.string().optional().describe("기본 'Asia/Seoul'"),
+        // 생략하는 것이 기본이다. 값을 채워 보내면 서버가 프로필의 타임존을 볼 기회를
+        // 잃는다. 예전 설명("기본 'Asia/Seoul'")은 읽는 쪽이 서울을 명시하도록 유도했다.
+        timezone: z
+          .string()
+          .optional()
+          .describe(
+            'IANA 타임존 이름. 생략하면 서버가 사용자 프로필의 타임존을 쓰고, 그것도 없으면 UTC. ' +
+              '사용자가 다른 지역 기준을 명시적으로 요구할 때만 지정한다',
+          ),
         stageIds: z.array(z.number().int()).optional().describe('Finished 그룹 내 스테이지로 좁히기'),
         cursor: z.string().optional().describe('daily-history 페이지네이션'),
         limit: z.number().int().min(1).max(30).optional().describe('daily-history 활동일 수(기본 7)'),
