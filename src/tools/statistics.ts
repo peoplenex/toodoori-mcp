@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineTool } from './define.js';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { ToodooriApiError, type ToodooriClient } from '../client.js';
+import { ToodooriApiError } from '../client.js';
+import type { ToolContext } from './context.js';
 import { clean, run } from '../result.js';
 import { projectId } from '../schema.js';
 
@@ -24,9 +24,10 @@ const KINDS = [
   'let-go',
 ] as const;
 
-export function registerStatisticsTools(server: McpServer, api: ToodooriClient): void {
+export function registerStatisticsTools(ctx: ToolContext): void {
+  const { api } = ctx;
   defineTool(
-    server,
+    ctx,
     'get_project_statistics',
     {
       description:
@@ -51,7 +52,6 @@ export function registerStatisticsTools(server: McpServer, api: ToodooriClient):
         cursor: z.string().optional().describe('daily-history 페이지네이션'),
         limit: z.number().int().min(1).max(30).optional().describe('daily-history 활동일 수(기본 7)'),
       },
-      annotations: { readOnlyHint: true },
     },
     async ({ projectId, kind, from, to, date, months, timezone, stageIds, cursor, limit }) =>
       run(() => {

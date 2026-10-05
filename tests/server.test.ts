@@ -167,7 +167,10 @@ describe('MCP 서버 tools/list', () => {
     for (const name of ['list_projects', 'search_all_tasks', 'get_task', 'list_retrospectives']) {
       assert.equal(byName.get(name)?.annotations?.readOnlyHint, true, `${name}에 readOnlyHint가 없다`);
     }
-    assert.equal(byName.get('create_task')?.annotations?.readOnlyHint, undefined);
+    // 쓰기 도구도 생략하지 않고 적는다. 생략하면 클라이언트는 destructiveHint를 true로 읽는다.
+    assert.equal(byName.get('create_task')?.annotations?.readOnlyHint, false);
+    assert.equal((byName.get('create_task')?.annotations as { destructiveHint?: boolean })?.destructiveHint, false);
+    assert.equal((byName.get('delete_task')?.annotations as { destructiveHint?: boolean })?.destructiveHint, true);
   });
 
   it('자격이 없는 기능의 도구는 등록하지 않는다', async () => {

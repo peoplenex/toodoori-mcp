@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { defineTool } from './define.js';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { ToodooriClient } from '../client.js';
+import type { ToolContext } from './context.js';
 import { clean, run } from '../result.js';
 import { projectId } from '../schema.js';
 
@@ -27,31 +26,30 @@ const ruleDefinition = z
  * 스케줄 규칙이 전체 작업의 마감일을 밀어버린 사고가 있었다. 생성·수정은 사용자가
  * 무엇이 바뀌는지 확인한 뒤에 부르는 것이 맞다.
  */
-export function registerAutomationTools(server: McpServer, api: ToodooriClient): void {
+export function registerAutomationTools(ctx: ToolContext): void {
+  const { api } = ctx;
   defineTool(
-    server,
+    ctx,
     'list_automations',
     {
       description: '프로젝트의 자동화 규칙 목록. 실행 실패로 꺼진 규칙도 여기 보인다(enabled=false).',
       inputSchema: { projectId },
-      annotations: { readOnlyHint: true },
     },
     async ({ projectId }) => run(() => api.get(`/projects/${projectId}/automations`)),
   );
 
   defineTool(
-    server,
+    ctx,
     'get_automation',
     {
       description: '자동화 규칙 상세. 꺼진 규칙이면 recentFailedLogs에 최근 실패 사유가 담겨 온다.',
       inputSchema: { projectId, ruleId },
-      annotations: { readOnlyHint: true },
     },
     async ({ projectId, ruleId }) => run(() => api.get(`/projects/${projectId}/automations/${ruleId}`)),
   );
 
   defineTool(
-    server,
+    ctx,
     'create_automation',
     {
       description:
@@ -69,7 +67,7 @@ export function registerAutomationTools(server: McpServer, api: ToodooriClient):
   );
 
   defineTool(
-    server,
+    ctx,
     'update_automation',
     {
       description: '자동화 규칙 부분 수정. ruleDefinition을 주면 전체 교체된다.',
@@ -88,7 +86,7 @@ export function registerAutomationTools(server: McpServer, api: ToodooriClient):
   );
 
   defineTool(
-    server,
+    ctx,
     'toggle_automation',
     {
       description: '자동화 규칙 활성/비활성 뒤집기. 실패로 꺼진 규칙을 원인 해결 후 되살릴 때 쓴다.',
@@ -98,36 +96,33 @@ export function registerAutomationTools(server: McpServer, api: ToodooriClient):
   );
 
   defineTool(
-    server,
+    ctx,
     'delete_automation',
     {
       description: '자동화 규칙 삭제.',
       inputSchema: { projectId, ruleId },
-      annotations: { destructiveHint: true },
     },
     async ({ projectId, ruleId }) => run(() => api.delete(`/projects/${projectId}/automations/${ruleId}`)),
   );
 
   defineTool(
-    server,
+    ctx,
     'trigger_automation',
     {
       description:
         '규칙 하나를 지금 실행한다. 대상 작업이 실제로 바뀌므로 사용자 확인 후 호출. 결과에 몇 건이 바뀌었는지 담긴다.',
       inputSchema: { projectId, ruleId },
-      annotations: { destructiveHint: true },
     },
     async ({ projectId, ruleId }) => run(() => api.post(`/projects/${projectId}/automations/${ruleId}/trigger`)),
   );
 
   defineTool(
-    server,
+    ctx,
     'trigger_schedule_automations',
     {
       description:
         '프로젝트의 스케줄 규칙을 모두 지금 실행한다. 범위가 넓어 되돌리기 어렵다, 사용자가 명시적으로 요청했을 때만.',
       inputSchema: { projectId },
-      annotations: { destructiveHint: true },
     },
     async ({ projectId }) => run(() => api.post(`/projects/${projectId}/automations/trigger-schedules`)),
   );

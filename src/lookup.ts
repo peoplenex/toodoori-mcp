@@ -1,4 +1,4 @@
-import { ToodooriApiError, type ToodooriClient } from './client.js';
+import { ToodooriApiError, type ToodooriApiClient } from './client.js';
 
 interface SubProjectSummary {
   id: string;
@@ -25,7 +25,7 @@ export class ProjectResolver {
   private cache: { at: number; items: ProjectSummary[] } | null = null;
 
   constructor(
-    private readonly api: ToodooriClient,
+    private readonly api: ToodooriApiClient,
     private readonly ttlMs = 300_000,
   ) {}
 
@@ -78,7 +78,7 @@ export class SubProjectIndex {
   private readonly cache = new Map<string, { at: number; items: SubProjectSummary[] }>();
 
   constructor(
-    private readonly api: ToodooriClient,
+    private readonly api: ToodooriApiClient,
     private readonly ttlMs = 60_000,
   ) {}
 

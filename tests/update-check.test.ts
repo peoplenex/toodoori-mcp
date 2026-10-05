@@ -4,8 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { checkForUpdate, compareVersions, updateMessage } from '../src/update-check.js';
-import { setPendingNotice, takePendingNotice } from '../src/notice.js';
-import { run } from '../src/result.js';
 import { startMockApi } from './helpers/mock-server.js';
 
 const PKG = '@peoplenexteam/toodoori-mcp';
@@ -168,31 +166,5 @@ describe('updateMessage', () => {
     assert.ok(message.includes('0.4.0'));
     assert.ok(message.includes('재시작'));
     assert.ok(message.includes(`${PKG}@latest`));
-  });
-});
-
-describe('알림 전달', () => {
-  it('첫 도구 응답에 한 번만 붙는다', async () => {
-    takePendingNotice(); // 앞선 테스트가 남긴 것이 있으면 비운다
-    setPendingNotice('새 버전 안내');
-
-    const first = await run(async () => ({ ok: true }));
-    const second = await run(async () => ({ ok: true }));
-
-    assert.equal(first.content.length, 2);
-    assert.equal(first.content[0].text, '{"ok":true}');
-    assert.equal(first.content[1].text, '새 버전 안내');
-    assert.equal(second.content.length, 1);
-  });
-
-  it('오류 응답에도 붙는다', async () => {
-    setPendingNotice('새 버전 안내');
-    const result = await run(async () => {
-      throw new Error('실패');
-    });
-
-    assert.equal(result.isError, true);
-    assert.equal(result.content.length, 2);
-    assert.equal(result.content[1].text, '새 버전 안내');
   });
 });

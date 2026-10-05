@@ -1,8 +1,5 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { ToodooriClient } from '../client.js';
 import { hasFeature, type AccountCapabilities } from '../capabilities.js';
-import { ProjectResolver } from '../lookup.js';
-import { setProjectResolver } from './define.js';
+import type { ToolContext } from './context.js';
 import { registerProjectTools } from './projects.js';
 import { registerTaskTools } from './tasks.js';
 import { registerLabelTools } from './labels.js';
@@ -14,7 +11,7 @@ import { registerStatisticsTools } from './statistics.js';
 import { registerAutomationTools } from './automations.js';
 import { registerExportTools } from './exports.js';
 
-/** 도구군 이름. TOODOORI_TOOLSETS로 골라 켤 수 있다 */
+/** 도구군 이름. stdio는 TOODOORI_TOOLSETS로 골라 켤 수 있다 */
 export const TOOLSETS = [
   'core',
   'retrospectives',
@@ -33,15 +30,7 @@ export type Toolset = (typeof TOOLSETS)[number];
  * 1. 계정 자격에 없는 기능은 등록하지 않는다(어차피 403이고, 있는 줄 알고 시도하게 된다).
  * 2. 사용자가 TOODOORI_TOOLSETS로 필요한 것만 고를 수 있다.
  */
-export function registerTools(
-  server: McpServer,
-  api: ToodooriClient,
-  caps: AccountCapabilities,
-  requested: string[] = [],
-): Toolset[] {
-  // 프로젝트는 사용자당 하나다. projectId를 생략한 호출을 등록 지점에서 채운다.
-  setProjectResolver(new ProjectResolver(api));
-
+export function registerTools(ctx: ToolContext, caps: AccountCapabilities, requested: string[] = []): Toolset[] {
   const wanted = new Set<string>(requested.length ? requested : TOOLSETS);
   const enabled: Toolset[] = [];
 
@@ -52,18 +41,18 @@ export function registerTools(
   };
 
   use('core', true, () => {
-    registerProjectTools(server, api);
-    registerTaskTools(server, api);
-    registerLabelTools(server, api);
-    registerSubProjectTools(server, api);
+    registerProjectTools(ctx);
+    registerTaskTools(ctx);
+    registerLabelTools(ctx);
+    registerSubProjectTools(ctx);
   });
-  use('retrospectives', true, () => registerRetrospectiveTools(server, api));
-  use('workspace', true, () => registerWorkspaceTools(server, api));
-  use('attachments', hasFeature(caps, 'attachment'), () => registerAttachmentTools(server, api));
+  use('retrospectives', true, () => registerRetrospectiveTools(ctx));
+  use('workspace', true, () => registerWorkspaceTools(ctx));
+  use('attachments', hasFeature(caps, 'attachment'), () => registerAttachmentTools(ctx));
   // 통계는 daily-history 계열이 자격 없이도 열려 있어 자격으로 막지 않는다
-  use('statistics', true, () => registerStatisticsTools(server, api));
-  use('automations', hasFeature(caps, 'automation'), () => registerAutomationTools(server, api));
-  use('exports', hasFeature(caps, 'export'), () => registerExportTools(server, api));
+  use('statistics', true, () => registerStatisticsTools(ctx));
+  use('automations', hasFeature(caps, 'automation'), () => registerAutomationTools(ctx));
+  use('exports', hasFeature(caps, 'export'), () => registerExportTools(ctx));
 
   return enabled;
 }

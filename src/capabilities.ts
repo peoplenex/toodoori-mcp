@@ -1,4 +1,4 @@
-import type { ToodooriClient } from './client.js';
+import type { ToodooriApiClient } from './client.js';
 
 /** 자격 기능 키 (서버 FEATURE_KEYS와 같은 이름) */
 export type FeatureKey = 'attachment' | 'automation' | 'export' | 'statistics' | 'board_customization';
@@ -35,7 +35,7 @@ type ProfileResponse = Profile & { user?: Profile };
  * 실패해도 서버를 띄우는 데는 문제가 없다 - 그때는 전부 등록하고 서버 판단에 맡긴다
  * (토큰에 user:read 스코프가 없으면 이 조회부터 403이다).
  */
-export async function probeCapabilities(api: ToodooriClient): Promise<AccountCapabilities> {
+export async function probeCapabilities(api: ToodooriApiClient): Promise<AccountCapabilities> {
   try {
     const body = await api.get<ProfileResponse>('/user/profile');
     const profile = body?.user ?? body;

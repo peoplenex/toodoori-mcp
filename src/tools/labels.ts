@@ -1,25 +1,24 @@
 import { z } from 'zod';
 import { defineTool } from './define.js';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { ToodooriClient } from '../client.js';
+import type { ToolContext } from './context.js';
 import { clean, run } from '../result.js';
 import { projectId, taskNumber } from '../schema.js';
 
 /** 라벨 도구 */
-export function registerLabelTools(server: McpServer, api: ToodooriClient): void {
+export function registerLabelTools(ctx: ToolContext): void {
+  const { api } = ctx;
   defineTool(
-    server,
+    ctx,
     'list_labels',
     {
       description: '프로젝트 라벨 목록. 응답 id가 raw labelId(검색/라벨 도구 입력에 사용).',
       inputSchema: { projectId },
-      annotations: { readOnlyHint: true },
     },
     async ({ projectId }) => run(() => api.get('/labels', { projectId })),
   );
 
   defineTool(
-    server,
+    ctx,
     'create_label',
     {
       description: '프로젝트 라벨 생성. name은 프로젝트 내 유일(중복 409), color는 #RRGGBB.',
@@ -33,7 +32,7 @@ export function registerLabelTools(server: McpServer, api: ToodooriClient): void
   );
 
   defineTool(
-    server,
+    ctx,
     'update_task_labels',
     {
       description: '작업 라벨 증분 수정(add/remove). 안전한 부분 변경.',

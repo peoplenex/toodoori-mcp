@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { McpConfig } from './config.js';
 import { USER_AGENT } from './version.js';
 
 /**
@@ -27,12 +26,25 @@ export class ToodooriApiError extends Error {
  * LLM은 그다음에 무엇을 해야 하는지 모른 채 같은 호출을 반복하거나 사용자에게
  * 막연히 되묻는다. 원인이 갈리는 지점마다 한 줄씩 붙여 준다.
  */
-export function hintFor(status: number, code: string | undefined, origin: string): string | undefined {
+export function hintFor(
+  status: number,
+  code: string | undefined,
+  origin: string,
+  mode: ClientMode = 'local',
+): string | undefined {
+  // 위임 자격(PAT, AI 앱 연결)에는 열리지 않은 경로. id 실수로 읽고 고쳐 반복하지 않게 403 안내보다 먼저 본다.
+  if (code === 'DELEGATED_CREDENTIAL_NOT_ALLOWED') {
+    return '이 작업은 투두리 화면에서 사용자가 직접 해야 합니다(PAT와 AI 앱 연결에는 열려 있지 않음). 다시 시도하지 말고 사용자에게 알리세요.';
+  }
   if (status === 401) {
-    return `PAT가 없거나 만료됐거나 폐기됐습니다. 마이페이지에서 토큰을 다시 발급해 TOODOORI_PAT에 넣으세요. API 주소가 맞는지도 확인하세요(현재 ${origin}).`;
+    return mode === 'remote'
+      ? 'AI 앱 연결이 끊겼거나 만료됐습니다. 사용자가 투두리와 다시 연결해야 합니다(이 세션에서는 해결 불가).'
+      : `PAT가 없거나 만료됐거나 폐기됐습니다. 마이페이지에서 토큰을 다시 발급해 TOODOORI_PAT에 넣으세요. API 주소가 맞는지도 확인하세요(현재 ${origin}).`;
   }
   if (code === 'INSUFFICIENT_SCOPE') {
-    return '토큰에 이 작업의 스코프가 없습니다. 읽기 전용 토큰으로 쓰기를 시도했을 가능성이 큽니다. 필요한 스코프를 포함해 토큰을 다시 발급하세요(이 세션에서는 해결 불가).';
+    return mode === 'remote'
+      ? '읽기만 허용된 연결입니다. 바꾸려면 사용자가 투두리와 다시 연결하면서 쓰기를 허용해야 합니다(이 세션에서는 해결 불가).'
+      : '토큰에 이 작업의 스코프가 없습니다. 읽기 전용 토큰으로 쓰기를 시도했을 가능성이 큽니다. 필요한 스코프를 포함해 토큰을 다시 발급하세요(이 세션에서는 해결 불가).';
   }
   if (code === 'UPGRADE_REQUIRED') {
     return '계정 자격에 없는 기능입니다(첨부·자동화·내보내기·통계는 자격 기능). 사용자에게 알리고 다른 방법을 찾으세요.';
@@ -94,11 +106,90 @@ function stableStringify(value: unknown): string {
   return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(',')}}`;
 }
 
+/** 오류 안내를 고르는 기준. local은 환경변수를, remote는 연결 상태를 안내한다 */
+export type ClientMode = 'local' | 'remote';
+
+export interface UploadFile {
+  bytes: Uint8Array;
+  filename: string;
+  mimeType?: string;
+}
+
+export interface RawResponse {
+  contentType: string | null;
+  bytes: Uint8Array;
+}
+
 /**
- * `/api/v1`를 호출하는 얇은 HTTP 클라이언트. 모든 요청에 PAT Bearer를 붙인다(D1: 서버 가드 경유).
+ * 도구가 쓰는 API 호출.
+ *
+ * stdio와 원격 /mcp가 같은 도구 등록부를 쓰도록 도구는 이 인터페이스만 본다.
+ * 둘 다 ToodooriClient를 쓰고, 원격은 fetch를 주입해 같은 프로세스의 API를 부른다.
  */
-export class ToodooriClient {
-  constructor(readonly cfg: McpConfig) {}
+export interface ToodooriApiClient {
+  get<T = unknown>(path: string, query?: RequestOptions['query']): Promise<T>;
+  post<T = unknown>(path: string, body?: unknown, opts?: Omit<RequestOptions, 'body'>): Promise<T>;
+  put<T = unknown>(path: string, body?: unknown, opts?: Omit<RequestOptions, 'body'>): Promise<T>;
+  patch<T = unknown>(path: string, body?: unknown, opts?: Omit<RequestOptions, 'body'>): Promise<T>;
+  delete<T = unknown>(path: string, body?: unknown, opts?: Omit<RequestOptions, 'body'>): Promise<T>;
+  postFile<T = unknown>(path: string, file: UploadFile): Promise<T>;
+  downloadRaw(path: string, opts?: { method?: string; body?: unknown }): Promise<RawResponse>;
+}
+
+export interface ClientOptions {
+  /** `/api/v1` 까지 포함한 최종 베이스 URL */
+  apiBase: string;
+  /** 원본 베이스(로그/표시용) */
+  origin: string;
+  /** 요청 하나의 제한 시간 (ms) */
+  timeoutMs: number;
+  /** 일시 오류(네트워크·429·5xx) 재시도 횟수 */
+  maxRetries: number;
+  /** PAT. 없으면 Authorization 헤더를 붙이지 않는다(원격은 주입한 fetch가 인증을 맡는다) */
+  pat?: string;
+  /** 요청을 보낼 함수. 기본은 전역 fetch */
+  fetch?: typeof fetch;
+  /** 기본 local */
+  mode?: ClientMode;
+}
+
+/**
+ * `/api/v1`를 호출하는 얇은 HTTP 클라이언트. PAT가 있으면 모든 요청에 Bearer로 붙인다(D1: 서버 가드 경유).
+ */
+export class ToodooriClient implements ToodooriApiClient {
+  constructor(readonly cfg: ClientOptions) {}
+
+  private get mode(): ClientMode {
+    return this.cfg.mode ?? 'local';
+  }
+
+  private send(url: string, init: RequestInit): Promise<Response> {
+    const doFetch = this.cfg.fetch ?? fetch;
+    return doFetch(url, init);
+  }
+
+  private authHeaders(): Record<string, string> {
+    return {
+      ...(this.cfg.pat ? { Authorization: `Bearer ${this.cfg.pat}` } : {}),
+      'User-Agent': USER_AGENT,
+    };
+  }
+
+  /** 응답이 오지 않았을 때의 오류. local만 고칠 수 있는 환경변수를 안내한다 */
+  private networkError(err: unknown, method: string, path: string): ToodooriApiError {
+    const message = (err as Error).message;
+    return this.mode === 'remote'
+      ? new ToodooriApiError(
+          0,
+          'NETWORK_ERROR',
+          `API 연결 실패(${method} ${path}): ${message}. 잠시 뒤 다시 시도하세요.`,
+        )
+      : new ToodooriApiError(
+          0,
+          'NETWORK_ERROR',
+          `API 연결 실패(${this.cfg.origin}): ${message}. 서버가 떠 있는지(TOODOORI_API_BASE) 확인하세요.`,
+        );
+  }
 
   private buildUrl(path: string, query?: RequestOptions['query']): string {
     const url = new URL(this.cfg.apiBase + path);
@@ -126,11 +217,7 @@ export class ToodooriClient {
   }
 
   async request<T = unknown>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
-    const headers: Record<string, string> = {
-      Authorization: `Bearer ${this.cfg.pat}`,
-      Accept: 'application/json',
-      'User-Agent': USER_AGENT,
-    };
+    const headers: Record<string, string> = { ...this.authHeaders(), Accept: 'application/json' };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
 
     const idempotencyKey =
@@ -146,7 +233,7 @@ export class ToodooriClient {
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       let res: Response;
       try {
-        res = await fetch(this.buildUrl(path, opts.query), {
+        res = await this.send(this.buildUrl(path, opts.query), {
           method,
           headers,
           body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
@@ -159,13 +246,11 @@ export class ToodooriClient {
           ? new ToodooriApiError(
               0,
               'TIMEOUT',
-              `요청이 ${this.cfg.timeoutMs}ms 안에 끝나지 않았습니다(${method} ${path}). 서버 상태를 확인하거나 TOODOORI_TIMEOUT_MS를 늘리세요.`,
+              this.mode === 'remote'
+                ? `요청이 ${this.cfg.timeoutMs}ms 안에 끝나지 않았습니다(${method} ${path}). 잠시 뒤 다시 시도하세요.`
+                : `요청이 ${this.cfg.timeoutMs}ms 안에 끝나지 않았습니다(${method} ${path}). 서버 상태를 확인하거나 TOODOORI_TIMEOUT_MS를 늘리세요.`,
             )
-          : new ToodooriApiError(
-              0,
-              'NETWORK_ERROR',
-              `API 연결 실패(${this.cfg.origin}): ${(err as Error).message}. 서버가 떠 있는지(TOODOORI_API_BASE) 확인하세요.`,
-            );
+          : this.networkError(err, method, path);
         if (attempt < maxAttempts - 1) {
           await delay(this.backoffMs(attempt));
           continue;
@@ -199,7 +284,7 @@ export class ToodooriClient {
         res.status,
         body.code,
         body.error || `HTTP ${res.status} (${method} ${path})`,
-        hintFor(res.status, body.code, this.cfg.origin),
+        hintFor(res.status, body.code, this.cfg.origin, this.mode),
       );
     }
 
@@ -235,10 +320,7 @@ export class ToodooriClient {
    * 파일을 multipart/form-data로 업로드한다(첨부 업로드 등).
    * base64 인코딩 없이 raw 바이트를 그대로 전송한다, 서버 multipart 엔드포인트는 `file` 필드를 기대한다.
    */
-  async postFile<T = unknown>(
-    path: string,
-    file: { bytes: Uint8Array; filename: string; mimeType?: string },
-  ): Promise<T> {
+  async postFile<T = unknown>(path: string, file: UploadFile): Promise<T> {
     const form = new FormData();
     // Buffer/readFile은 Uint8Array<ArrayBufferLike>라 Blob<ArrayBuffer> 제약과 어긋난다 → ArrayBuffer 기반 뷰로 정규화.
     const blob = new Blob([new Uint8Array(file.bytes)], { type: file.mimeType || 'application/octet-stream' });
@@ -247,18 +329,14 @@ export class ToodooriClient {
     let res: Response;
     try {
       // Content-Type(boundary 포함)은 fetch가 FormData로부터 자동 설정한다, 수동 지정 금지.
-      res = await fetch(this.buildUrl(path), {
+      res = await this.send(this.buildUrl(path), {
         method: 'POST',
-        headers: { Authorization: `Bearer ${this.cfg.pat}`, Accept: 'application/json', 'User-Agent': USER_AGENT },
+        headers: { ...this.authHeaders(), Accept: 'application/json' },
         body: form,
         signal: AbortSignal.timeout(this.cfg.timeoutMs),
       });
     } catch (err) {
-      throw new ToodooriApiError(
-        0,
-        'NETWORK_ERROR',
-        `API 연결 실패(${this.cfg.origin}): ${(err as Error).message}. 서버가 떠 있는지(TOODOORI_API_BASE) 확인하세요.`,
-      );
+      throw this.networkError(err, 'POST', path);
     }
     return this.parse<T>(res, 'POST', path);
   }
@@ -267,23 +345,20 @@ export class ToodooriClient {
    * 바이너리/파일 응답을 그대로 받는다(JSON 엔벨로프가 아님).
    * 첨부 다운로드, 회고 markdown 내보내기, 작업 내보내기(POST + body)에 사용.
    */
-  async downloadRaw(
-    path: string,
-    opts: { method?: string; body?: unknown } = {},
-  ): Promise<{ contentType: string | null; bytes: Uint8Array }> {
-    const headers: Record<string, string> = { Authorization: `Bearer ${this.cfg.pat}`, 'User-Agent': USER_AGENT };
+  async downloadRaw(path: string, opts: { method?: string; body?: unknown } = {}): Promise<RawResponse> {
+    const headers: Record<string, string> = this.authHeaders();
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
 
     let res: Response;
     try {
-      res = await fetch(this.buildUrl(path), {
+      res = await this.send(this.buildUrl(path), {
         method: opts.method ?? 'GET',
         headers,
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
         signal: AbortSignal.timeout(this.cfg.timeoutMs),
       });
     } catch (err) {
-      throw new ToodooriApiError(0, 'NETWORK_ERROR', `API 연결 실패(${this.cfg.origin}): ${(err as Error).message}`);
+      throw this.networkError(err, opts.method ?? 'GET', path);
     }
     if (!res.ok) {
       const text = await res.text();

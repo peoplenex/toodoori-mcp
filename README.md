@@ -136,6 +136,34 @@ claude mcp add --scope user toodoori -- npx -y @peoplenexteam/toodoori-mcp
 - **멱등성**: 변경 요청에는 인자에서 만든 멱등성 키가 자동으로 붙습니다. 2분 안의 같은 요청은 한 번으로 합쳐지고, 서버가 이전 응답을 재생하면 `_replayed: true`가 붙습니다.
 - **마감일** = `expectedEnd`. "마감 없음"은 `dateField=expectedEnd, dateMatch=null`, "기간 내 또는 없음"은 `dateMatch=rangeOrNull`.
 
+## 라이브러리로 쓰기
+
+stdio 실행과 별개로, 같은 도구 등록부를 `@peoplenexteam/toodoori-mcp/server`에서 불러 쓸 수 있습니다.
+toodoori-server의 원격 `/mcp`가 이 방식으로 요청마다 서버를 만듭니다.
+
+```ts
+import {
+  createToodooriMcpServer,
+  probeCapabilities,
+  ToodooriClient,
+  withSanitizedSchemas,
+} from '@peoplenexteam/toodoori-mcp/server';
+
+const client = new ToodooriClient({ apiBase, origin, timeoutMs: 30_000, maxRetries: 2, mode: 'remote', fetch: innerFetch });
+const { server } = createToodooriMcpServer({
+  client,
+  capabilities: await probeCapabilities(client),
+  mode: 'remote',
+  readOnly,
+});
+await server.connect(withSanitizedSchemas(transport));
+```
+
+- `mode: 'remote'`이면 로컬 파일 입력(`filePath`), 업데이트 알림, 환경변수를 안내하는 오류 문구를 뺍니다.
+- `readOnly: true`면 읽기 도구만 등록합니다.
+- 서버 인스턴스끼리 나눠 쓰는 상태(프로젝트 선택, 목록 캐시, 알림)가 없습니다.
+- `@modelcontextprotocol/sdk`는 이 패키지의 의존성입니다. 부르는 쪽도 같은 범위(`^1.32.0`)로 설치해 한 벌로 맞춥니다.
+
 ## 개발
 
 ```bash

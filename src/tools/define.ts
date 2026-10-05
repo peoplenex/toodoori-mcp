@@ -1,7 +1,10 @@
-import type { McpServer, ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
+import type { ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import type { ZodRawShape } from 'zod';
 import { fail } from '../result.js';
+import type { ProjectResolver } from '../lookup.js';
+import type { NoticeBox } from '../notice.js';
+import type { ToolContext } from './context.js';
 
 /**
  * 도구 표시 이름.
@@ -119,65 +122,170 @@ const IDEMPOTENT = new Set([
 ]);
 
 /**
- * 프로젝트 자동 선택기.
+ * 도구가 데이터에 하는 일.
  *
- * projectId를 받는 도구가 30개가 넘는데, 프로젝트는 사용자당 하나다. 핸들러마다
- * 채우는 코드를 넣으면 빠뜨리는 곳이 생기므로 등록 지점 한 곳에서 처리한다.
- * tools/index.ts가 서버를 만들 때 넣어 준다.
+ * - read: 읽기만 한다 -> readOnlyHint true
+ * - additive: 새로 더하기만 한다 -> readOnlyHint false, destructiveHint false
+ * - destructive: 기존 값을 바꾸거나 지운다 -> readOnlyHint false, destructiveHint true
+ *
+ * MCP는 생략한 readOnlyHint를 false로, 생략한 destructiveHint를 true로 읽는다. 예전에는
+ * 쓰기 도구에 둘 다 적지 않아서 create_task도 기존 데이터를 지울 수 있는 도구로 보였다.
+ * 보관, 이동, 복원처럼 되돌릴 수 있는 변경도 기존 값을 바꾸므로 destructive로 둔다.
+ * 이 표에 없는 도구는 등록할 때 던진다(빠뜨리면 서버가 뜨지 않는다).
  */
-let projectResolver: { resolve(given?: string | null): Promise<string> } | null = null;
+type Effect = 'read' | 'additive' | 'destructive';
 
-export function setProjectResolver(resolver: { resolve(given?: string | null): Promise<string> } | null): void {
-  projectResolver = resolver;
-}
+const EFFECTS: Record<string, Effect> = {
+  // 프로젝트·스테이지
+  list_projects: 'read',
+  get_project_board: 'read',
+  get_project_stages: 'read',
+  // 작업 조회
+  search_all_tasks: 'read',
+  search_tasks: 'read',
+  get_task: 'read',
+  get_archive_stats: 'read',
+  // 작업 변경
+  create_task: 'additive',
+  update_task: 'destructive',
+  move_task: 'destructive',
+  move_tasks: 'destructive',
+  archive_task: 'destructive',
+  archive_tasks: 'destructive',
+  unarchive_task: 'destructive',
+  unarchive_tasks: 'destructive',
+  restore_tasks: 'destructive',
+  delete_task: 'destructive',
+  create_checklist_item: 'additive',
+  update_checklist_item: 'destructive',
+  create_task_note: 'additive',
+  // 라벨
+  list_labels: 'read',
+  create_label: 'additive',
+  update_task_labels: 'destructive',
+  // 하위 프로젝트
+  list_sub_projects: 'read',
+  get_sub_project: 'read',
+  update_sub_project: 'destructive',
+  list_sub_project_notes: 'read',
+  create_sub_project_note: 'additive',
+  update_sub_project_note: 'destructive',
+  delete_sub_project_note: 'destructive',
+  // 첨부
+  upload_task_attachment: 'additive',
+  read_attachment: 'read',
+  // 회고
+  list_retrospectives: 'read',
+  get_retrospective: 'read',
+  create_retrospective: 'additive',
+  update_retrospective: 'destructive',
+  delete_retrospective: 'destructive',
+  export_retrospective: 'read',
+  attach_file_to_retrospective: 'additive',
+  get_retrospective_attachment_url: 'read',
+  // 브리프·관계·외부 링크
+  get_project_brief: 'read',
+  update_project_brief: 'destructive',
+  list_task_relations: 'read',
+  create_task_relation: 'additive',
+  delete_task_relation: 'destructive',
+  resolve_external_issue: 'read',
+  add_task_external_link: 'additive',
+  delete_task_external_link: 'destructive',
+  // 통계
+  get_project_statistics: 'read',
+  // 자동화. 실행은 규칙의 동작이 작업을 바꾸므로 destructive다
+  list_automations: 'read',
+  get_automation: 'read',
+  create_automation: 'additive',
+  update_automation: 'destructive',
+  toggle_automation: 'destructive',
+  delete_automation: 'destructive',
+  trigger_automation: 'destructive',
+  trigger_schedule_automations: 'destructive',
+  // 내보내기
+  export_tasks: 'read',
+  list_export_templates: 'read',
+  create_export_template: 'additive',
+  update_export_template: 'destructive',
+  delete_export_template: 'destructive',
+  preview_export_template: 'read',
+};
 
 /**
  * registerTool을 감싸 annotations를 채우고, projectId를 대신 메운다.
  *
  * 도구마다 손으로 적으면 빠뜨리기 쉽고, 이름과 설명이 흩어져 있으면 표기가
- * 갈린다. 표시 이름은 한곳에 모아두고 등록 시점에 합친다.
+ * 갈린다. 표시 이름과 효과는 한곳에 모아두고 등록 시점에 합친다.
  */
 export function defineTool<Args extends ZodRawShape>(
-  server: McpServer,
+  ctx: ToolContext,
   name: string,
-  config: { description: string; inputSchema?: Args; annotations?: ToolAnnotations },
+  config: { description: string; inputSchema?: Args },
   handler: ToolCallback<Args>,
 ): void {
+  const effect = EFFECTS[name];
+  if (!effect) throw new Error(`[toodoori-mcp] ${name}의 효과(read, additive, destructive)가 정해지지 않았습니다.`);
+
+  // 읽기만 허용된 연결에는 바꾸는 도구를 보여주지 않는다. 있으면 시도했다가 403을 받는다.
+  if (ctx.readOnly && effect !== 'read') return;
+
   const annotations: ToolAnnotations = {
     title: TITLES[name] ?? name,
+    readOnlyHint: effect === 'read',
+    destructiveHint: effect === 'destructive',
+    // 멱등 표시는 바꾸는 도구에만 뜻이 있다
+    ...(effect === 'read' ? {} : { idempotentHint: IDEMPOTENT.has(name) }),
     // 이 서버는 toodoori API 하나만 본다. 외부 세계를 헤집지 않는다.
     openWorldHint: false,
-    ...(IDEMPOTENT.has(name) ? { idempotentHint: true } : {}),
-    ...(config.annotations ?? {}),
   };
 
   // projectId를 받는 도구는 호출 직전에 빈 값을 채운다.
   const takesProject = Boolean(config.inputSchema && 'projectId' in config.inputSchema);
-  const wrapped = takesProject ? (withResolvedProject(handler) as ToolCallback<Args>) : handler;
+  let wrapped = takesProject ? (withResolvedProject(ctx.projects, handler) as ToolCallback<Args>) : handler;
+  if (ctx.notices) wrapped = withNotice(ctx.notices, wrapped);
 
-  server.registerTool(name, { ...config, annotations }, wrapped);
+  ctx.server.registerTool(name, { ...config, annotations }, wrapped);
 }
 
 /**
  * projectId가 비어 있으면 채워서 원래 핸들러를 부른다.
  *
+ * 프로젝트는 사용자당 하나다. projectId를 받는 도구가 30개가 넘어서, 핸들러마다 채우는
+ * 코드를 넣으면 빠뜨리는 곳이 생기므로 등록 지점 한 곳에서 처리한다.
  * 프로젝트가 없거나 여러 개면 선택기가 던진다. 그대로 새어 나가면 SDK 수준 오류가 되어
  * code·hint가 사라지므로, 도구 오류 형식(fail)으로 바꿔 LLM이 읽게 한다.
  */
-function withResolvedProject<Args extends ZodRawShape>(handler: ToolCallback<Args>): ToolCallback<Args> {
+function withResolvedProject<Args extends ZodRawShape>(
+  projects: ProjectResolver,
+  handler: ToolCallback<Args>,
+): ToolCallback<Args> {
   return (async (args: Record<string, unknown>, extra: unknown) => {
-    if (projectResolver) {
-      try {
-        args.projectId = await projectResolver.resolve(args.projectId as string | undefined);
-      } catch (e) {
-        return fail(e);
-      }
+    try {
+      args.projectId = await projects.resolve(args.projectId as string | undefined);
+    } catch (e) {
+      return fail(e);
     }
     return (handler as (a: unknown, e: unknown) => unknown)(args, extra);
+  }) as ToolCallback<Args>;
+}
+
+/** 대기 중인 알림을 결과 뒤에 별도 블록으로 붙인다(본문 JSON은 그대로). 오류 결과에도 붙는다. */
+function withNotice<Args extends ZodRawShape>(notices: NoticeBox, handler: ToolCallback<Args>): ToolCallback<Args> {
+  return (async (args: unknown, extra: unknown) => {
+    const result = (await (handler as (a: unknown, e: unknown) => unknown)(args, extra)) as CallToolResult;
+    const notice = notices.take();
+    if (notice) result.content.push({ type: 'text', text: notice });
+    return result;
   }) as ToolCallback<Args>;
 }
 
 /** 표시 이름이 빠진 도구를 찾는다(테스트에서 사용). */
 export function knownToolTitles(): Record<string, string> {
   return TITLES;
+}
+
+/** 효과가 정해진 도구 이름과 효과(테스트에서 사용). */
+export function knownToolEffects(): Record<string, Effect> {
+  return EFFECTS;
 }

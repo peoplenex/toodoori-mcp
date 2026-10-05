@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { defineTool } from './define.js';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { ToodooriClient } from '../client.js';
+import type { ToolContext } from './context.js';
 import { clean, run } from '../result.js';
 import { truncate } from '../content.js';
 import { projectId } from '../schema.js';
@@ -18,9 +17,10 @@ const MAX_EXPORT_CHARS = 100000;
  * markdown 내보내기는 첨부 포함 여부와 무관하게 항상 ZIP으로 온다. 의존성 없이 풀어
  * 텍스트 파일만 돌려주고, 이진 첨부는 이름만 남긴다.
  */
-export function registerExportTools(server: McpServer, api: ToodooriClient): void {
+export function registerExportTools(ctx: ToolContext): void {
+  const { api } = ctx;
   defineTool(
-    server,
+    ctx,
     'export_tasks',
     {
       description:
@@ -33,7 +33,6 @@ export function registerExportTools(server: McpServer, api: ToodooriClient): voi
         templateId: templateId.optional().describe('markdown 전용. 미지정 시 기본 템플릿'),
         includeAttachments: z.boolean().optional().describe('기본 false(true면 ZIP)'),
       },
-      annotations: { readOnlyHint: true },
     },
     async ({ projectId, taskNumbers, outputType, format, templateId, includeAttachments }) =>
       run(async () => {
@@ -65,19 +64,18 @@ export function registerExportTools(server: McpServer, api: ToodooriClient): voi
   );
 
   defineTool(
-    server,
+    ctx,
     'list_export_templates',
     {
       description:
         '내보내기 템플릿 목록. 응답에 지원 변수 목록(knownVariables)과 내장 기본 템플릿(builtinTemplate)이 함께 온다, 새 템플릿을 만들 때 이걸 베껴 시작한다.',
       inputSchema: {},
-      annotations: { readOnlyHint: true },
     },
     async () => run(() => api.get('/export-templates')),
   );
 
   defineTool(
-    server,
+    ctx,
     'create_export_template',
     {
       description:
@@ -92,7 +90,7 @@ export function registerExportTools(server: McpServer, api: ToodooriClient): voi
   );
 
   defineTool(
-    server,
+    ctx,
     'update_export_template',
     {
       description: '내보내기 템플릿 수정(기본 지정 포함).',
@@ -107,23 +105,21 @@ export function registerExportTools(server: McpServer, api: ToodooriClient): voi
   );
 
   defineTool(
-    server,
+    ctx,
     'delete_export_template',
     {
       description: '내보내기 템플릿 삭제.',
       inputSchema: { templateId },
-      annotations: { destructiveHint: true },
     },
     async ({ templateId }) => run(() => api.delete(`/export-templates/${templateId}`)),
   );
 
   defineTool(
-    server,
+    ctx,
     'preview_export_template',
     {
       description: '템플릿을 샘플 데이터로 렌더해 결과를 미리 본다. 저장 전에 변수 이름이 맞는지 확인하는 용도.',
       inputSchema: { content: z.string().min(1).max(32768).describe('미리 볼 템플릿 본문') },
-      annotations: { readOnlyHint: true },
     },
     async ({ content }) => run(() => api.post('/export-templates/preview', { content })),
   );
