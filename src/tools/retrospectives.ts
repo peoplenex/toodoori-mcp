@@ -169,7 +169,7 @@ export function registerRetrospectiveTools(server: McpServer, api: ToodooriClien
           mimeType?: string;
         }>('/uploads', { bytes: file.bytes, filename: file.filename, mimeType });
         const linked = await api.patch(`/retrospectives/${retrospectiveId}`, {
-          attachments: [
+          addAttachments: [
             {
               storageKey: uploaded.storageKey,
               originalName: uploaded.originalName ?? file.filename,

@@ -328,3 +328,33 @@ describe('MCP 서버 tools/list', () => {
     assert.ok(stderr.includes('확인 실패'), '시작 로그에 확인 실패를 남긴다');
   });
 });
+
+describe('회고 첨부', () => {
+  it('올린 파일을 addAttachments로 회고에 연결한다', async () => {
+    const mock = await startMockApi((req) => {
+      if (req.url.includes('/user/profile')) {
+        return { json: { success: true, user: { email: 't@example.com', permissions: { features: {}, limits: {} } } } };
+      }
+      if (req.method === 'POST' && req.url === '/api/v1/uploads') {
+        return { status: 201, json: { success: true, data: { storageKey: 'uploads/1/a.md', originalName: 'a.md' } } };
+      }
+      return { json: { success: true, data: { id: 7, attachments: [] } } };
+    });
+
+    const server = await startServer({ TOODOORI_PAT: 'tdr_pat_test', TOODOORI_API_BASE: mock.origin });
+    const result = await server.call<ToolCallResult>('tools/call', {
+      name: 'attach_file_to_retrospective',
+      arguments: { retrospectiveId: 7, content: '# 메모', originalName: 'a.md' },
+    });
+    server.kill();
+    await mock.close();
+
+    assert.equal(result.isError, undefined, `오류: ${result.content[0]?.text}`);
+    const patch = mock.requests.find((r) => r.method === 'PATCH' && r.url === '/api/v1/retrospectives/7');
+    assert.ok(patch, `PATCH가 없다. 요청: ${mock.requests.map((r) => `${r.method} ${r.url}`).join(', ')}`);
+    // 서버 PATCH는 addAttachments만 읽는다. attachments로 보내면 조용히 무시돼 연결되지 않는다.
+    assert.deepEqual(JSON.parse(patch.body), {
+      addAttachments: [{ storageKey: 'uploads/1/a.md', originalName: 'a.md' }],
+    });
+  });
+});
