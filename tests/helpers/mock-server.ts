@@ -63,6 +63,7 @@ export async function startMockApi(handler: MockHandler): Promise<MockApi> {
       pat: 'tdr_pat_test',
       origin,
       apiBase: `${origin}/api/v1`,
+      webBase: 'https://toodoori.com',
       timeoutMs: 1_000,
       maxRetries: 2,
       toolsets: [],

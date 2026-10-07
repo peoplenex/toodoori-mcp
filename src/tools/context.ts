@@ -26,4 +26,6 @@ export interface ToolContext {
   notices: NoticeBox | null;
   /** local 전용 업로드 허용 루트 */
   uploadRoots: string[];
+  /** 투두리 화면 주소. 있으면 읽기 도구 결과에 webUrl을 싣는다. 없으면(로컬 등) 싣지 않는다 */
+  webBase?: string;
 }

@@ -31,6 +31,11 @@ export interface CreateToodooriMcpServerOptions {
   toolsets?: string[];
   /** local 전용 업로드 허용 루트. remote에서는 쓰지 않는다 */
   uploadRoots?: string[];
+  /**
+   * 투두리 화면 주소. 넘기면 읽기 도구 결과에 webUrl을 싣는다.
+   * local에서 API가 localhost를 가리키면 부르는 쪽이 생략해, 로컬 데이터로 운영 링크를 만들지 않는다.
+   */
+  webBase?: string;
   /** 도구 인자 하나에 담을 수 있는 배열 원소와 객체 키의 수 (SDK maxToolInputElements) */
   maxToolInputElements?: number;
 }
@@ -43,11 +48,29 @@ export interface ToodooriMcpServer {
   notify(text: string): void;
 }
 
+/**
+ * 연결할 때 서버가 클라이언트에 건네는 사용 안내문.
+ *
+ * 제품 원칙(직접 선택이 주도성을 지킨다, 배열은 하되 해석하지 않는다, AI 활용 경계)을 도구를
+ * 쓰는 상황에 맞게 옮긴 것이다. 디렉터리 심사가 설명문의 프롬프트 인젝션을 금지하므로
+ * 명령조("반드시", "절대")와 과장을 쓰지 않고 "제품 사용 관례"로 적는다.
+ */
+const INSTRUCTIONS = [
+  '투두리를 쓸 때의 제품 사용 관례입니다.',
+  '- 완료 이력, 통계, 무늬, 회고 같은 기록은 결과에 있는 사실만 전하고, 해석하거나 평가하지 않습니다.',
+  '- 기록을 전할 때는 결과의 webUrl을 함께 건네, 사용자가 투두리 화면에서 직접 보게 합니다.',
+  '- 다음에 할 일과 우선순위는 사용자가 고릅니다. 후보는 마감, 단계, 라벨 같은 사실 기준으로 묶어 보여 줄 수 있습니다.',
+  '- 작업 완료, 이동, 삭제는 사용자가 요청했을 때만 합니다.',
+].join('\n');
+
 /** 도구와 프롬프트를 등록한 서버를 만든다. 전송 연결은 부르는 쪽이 한다. */
 export function createToodooriMcpServer(options: CreateToodooriMcpServerOptions): ToodooriMcpServer {
   const server = new McpServer(
     { name: 'toodoori-mcp', version: VERSION },
-    options.maxToolInputElements === undefined ? undefined : { maxToolInputElements: options.maxToolInputElements },
+    {
+      instructions: INSTRUCTIONS,
+      ...(options.maxToolInputElements === undefined ? {} : { maxToolInputElements: options.maxToolInputElements }),
+    },
   );
   const notices = options.mode === 'local' ? new NoticeBox() : null;
 
@@ -59,6 +82,7 @@ export function createToodooriMcpServer(options: CreateToodooriMcpServerOptions)
     projects: new ProjectResolver(options.client),
     notices,
     uploadRoots: options.mode === 'local' ? (options.uploadRoots ?? []) : [],
+    webBase: options.webBase,
   };
 
   const toolsets = registerTools(ctx, options.capabilities, options.toolsets ?? []);

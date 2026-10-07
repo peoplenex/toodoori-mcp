@@ -4,6 +4,7 @@ import { loadConfig } from './config.js';
 import { ToodooriClient } from './client.js';
 import { probeCapabilities } from './capabilities.js';
 import { createToodooriMcpServer } from './server.js';
+import { isLocalhostOrigin } from './links.js';
 import { checkForUpdate, updateMessage } from './update-check.js';
 import { VERSION } from './version.js';
 
@@ -33,6 +34,11 @@ async function main(): Promise<void> {
   // 계정이 무엇을 쓸 수 있는지 먼저 본다. 실패해도 전부 등록하고 서버 판단에 맡긴다.
   const caps = await probeCapabilities(api);
 
+  // API가 로컬을 가리키면 webUrl을 싣지 않는다. 로컬 데이터로 운영 화면 링크를 만들면
+  // 열리긴 해도 다른 작업을 가리키는, 가장 나쁜 "성공처럼 보이는" 실패가 되기 때문이다.
+  const localApi = isLocalhostOrigin(cfg.origin);
+  const webBase = localApi ? undefined : cfg.webBase;
+
   const {
     server,
     toolsets: enabled,
@@ -43,7 +49,12 @@ async function main(): Promise<void> {
     mode: 'local',
     toolsets: cfg.toolsets,
     uploadRoots: cfg.uploadRoots,
+    webBase,
   });
+
+  if (localApi) {
+    console.error(`[toodoori-mcp] API가 로컬(${cfg.origin})이라 결과에 webUrl 링크를 싣지 않습니다.`);
+  }
 
   scheduleUpdateCheck(notify);
 

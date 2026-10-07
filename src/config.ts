@@ -4,6 +4,8 @@
  * - TOODOORI_PAT          (필수) 개인 액세스 토큰 `tdr_pat_...`
  * - TOODOORI_API_BASE     (선택) API 베이스. 기본 로컬 dev `http://localhost:3100`.
  *                          운영은 `https://api.toodoori.com` 으로 지정.
+ * - TOODOORI_WEB_BASE     (선택) 투두리 화면 주소. 기본 `https://toodoori.com`.
+ *                          읽기 도구 결과의 webUrl 링크 앞부분. API_BASE가 localhost면 링크를 싣지 않는다.
  * - TOODOORI_TIMEOUT_MS   (선택) 요청 하나의 제한 시간(기본 30000)
  * - TOODOORI_MAX_RETRIES  (선택) 일시 오류 재시도 횟수(기본 2)
  * - TOODOORI_TOOLSETS     (선택) 등록할 도구군을 쉼표로 지정(미지정 시 쓸 수 있는 전부)
@@ -20,6 +22,8 @@ export interface McpConfig {
   apiBase: string;
   /** 원본 베이스(로그/표시용) */
   origin: string;
+  /** 투두리 화면 주소(webUrl 링크 앞부분). 끝의 `/`는 제거 */
+  webBase: string;
   /** 요청 하나의 제한 시간 (ms) */
   timeoutMs: number;
   /** 일시 오류(네트워크·429·5xx) 재시도 횟수 */
@@ -53,11 +57,13 @@ export function loadConfig(): McpConfig {
 
   const origin = (process.env.TOODOORI_API_BASE?.trim() || 'http://localhost:3100').replace(/\/+$/, '');
   const apiBase = `${origin}/api/v1`;
+  const webBase = (process.env.TOODOORI_WEB_BASE?.trim() || 'https://toodoori.com').replace(/\/+$/, '');
 
   return {
     pat,
     apiBase,
     origin,
+    webBase,
     timeoutMs: num('TOODOORI_TIMEOUT_MS', 30_000, 1_000, 300_000),
     maxRetries: num('TOODOORI_MAX_RETRIES', 2, 0, 5),
     toolsets: list('TOODOORI_TOOLSETS', ','),

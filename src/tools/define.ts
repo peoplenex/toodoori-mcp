@@ -5,6 +5,7 @@ import { fail } from '../result.js';
 import type { ProjectResolver } from '../lookup.js';
 import type { NoticeBox } from '../notice.js';
 import type { ToolContext } from './context.js';
+import { LINK_ENRICHERS, type LinkEnricher } from '../links.js';
 
 /**
  * 도구 표시 이름.
@@ -244,6 +245,10 @@ export function defineTool<Args extends ZodRawShape>(
   const takesProject = Boolean(config.inputSchema && 'projectId' in config.inputSchema);
   let wrapped = takesProject ? (withResolvedProject(ctx.projects, handler) as ToolCallback<Args>) : handler;
   if (ctx.notices) wrapped = withNotice(ctx.notices, wrapped);
+  // 웹 주소가 있고 이 도구에 링크 빌더가 있으면 결과에 webUrl을 싣는다.
+  // withResolvedProject가 채운 projectId를 쓰려면 그 뒤(바깥)에서 감싼다.
+  const enricher = ctx.webBase ? LINK_ENRICHERS[name] : undefined;
+  if (ctx.webBase && enricher) wrapped = withLinks(ctx.webBase, enricher, wrapped);
 
   ctx.server.registerTool(name, { ...config, annotations }, wrapped);
 }
@@ -276,6 +281,34 @@ function withNotice<Args extends ZodRawShape>(notices: NoticeBox, handler: ToolC
     const result = (await (handler as (a: unknown, e: unknown) => unknown)(args, extra)) as CallToolResult;
     const notice = notices.take();
     if (notice) result.content.push({ type: 'text', text: notice });
+    return result;
+  }) as ToolCallback<Args>;
+}
+
+/**
+ * 결과 데이터(첫 text 블록)에 webUrl을 싣는다. 본문 JSON 모양만 바꾸고 블록 수는 늘리지 않는다.
+ *
+ * run()이 핸들러 안에서 이미 직렬화하므로 여기서 한 번 파싱해 링크를 더한 뒤 다시 직렬화한다.
+ * 오류 결과(isError), text가 아닌 블록, JSON이 아닌 결과(예: 내보내기 markdown)는 그대로 둔다.
+ * projectId를 쓰는 링크는 withResolvedProject가 args에 채운 값을 읽는다.
+ */
+function withLinks<Args extends ZodRawShape>(
+  webBase: string,
+  enrich: LinkEnricher,
+  handler: ToolCallback<Args>,
+): ToolCallback<Args> {
+  return (async (args: Record<string, unknown>, extra: unknown) => {
+    const result = (await (handler as (a: unknown, e: unknown) => unknown)(args, extra)) as CallToolResult;
+    if (result.isError) return result;
+    const block = result.content[0];
+    if (!block || block.type !== 'text') return result;
+    let data: unknown;
+    try {
+      data = JSON.parse(block.text);
+    } catch {
+      return result; // 문자열 결과 등 JSON이 아니면 건드리지 않는다
+    }
+    block.text = JSON.stringify(enrich(webBase, args, data));
     return result;
   }) as ToolCallback<Args>;
 }
