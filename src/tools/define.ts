@@ -123,6 +123,14 @@ const IDEMPOTENT = new Set([
 ]);
 
 /**
+ * 투두리 밖의 서비스에 닿는 도구.
+ *
+ * resolve_external_issue는 서버가 사용자의 Jira에 이슈를 조회한다. add_task_external_link는
+ * URL에서 이슈 키만 읽어 저장하므로 밖으로 나가지 않는다.
+ */
+const OPEN_WORLD = new Set(['resolve_external_issue']);
+
+/**
  * 도구가 데이터에 하는 일.
  *
  * - read: 읽기만 한다 -> readOnlyHint true
@@ -195,19 +203,20 @@ const EFFECTS: Record<string, Effect> = {
   delete_task_external_link: 'destructive',
   // 통계
   get_project_statistics: 'read',
-  // 자동화. 실행은 규칙의 동작이 작업을 바꾸므로 destructive다
+  // 자동화. 실행은 규칙의 동작이 작업을 바꾸므로 destructive다.
+  // 만들기도 destructive다. 새 규칙은 기본으로 켜져 사람이 보지 않는 사이에 여러 작업을 바꾼다.
   list_automations: 'read',
   get_automation: 'read',
-  create_automation: 'additive',
+  create_automation: 'destructive',
   update_automation: 'destructive',
   toggle_automation: 'destructive',
   delete_automation: 'destructive',
   trigger_automation: 'destructive',
   trigger_schedule_automations: 'destructive',
-  // 내보내기
+  // 내보내기. 템플릿 만들기는 isDefault: true면 기존 기본 템플릿을 해제하므로 destructive다
   export_tasks: 'read',
   list_export_templates: 'read',
-  create_export_template: 'additive',
+  create_export_template: 'destructive',
   update_export_template: 'destructive',
   delete_export_template: 'destructive',
   preview_export_template: 'read',
@@ -237,8 +246,8 @@ export function defineTool<Args extends ZodRawShape>(
     destructiveHint: effect === 'destructive',
     // 멱등 표시는 바꾸는 도구에만 뜻이 있다
     ...(effect === 'read' ? {} : { idempotentHint: IDEMPOTENT.has(name) }),
-    // 이 서버는 toodoori API 하나만 본다. 외부 세계를 헤집지 않는다.
-    openWorldHint: false,
+    // 이 서버는 toodoori API 하나만 본다. 다만 OPEN_WORLD 도구는 서버를 거쳐 사용자의 외부 서비스(Jira)를 조회한다.
+    openWorldHint: OPEN_WORLD.has(name),
   };
 
   // projectId를 받는 도구는 호출 직전에 빈 값을 채운다.

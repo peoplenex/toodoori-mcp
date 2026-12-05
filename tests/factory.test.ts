@@ -214,7 +214,8 @@ describe('도구 annotations', () => {
       if (!a.title || a.title === t.name || a.title.length > 64) issues.push('title');
       if (typeof a.readOnlyHint !== 'boolean') issues.push('readOnlyHint');
       if (typeof a.destructiveHint !== 'boolean') issues.push('destructiveHint');
-      if (a.openWorldHint !== false) issues.push('openWorldHint');
+      // 사용자의 Jira를 조회하는 resolve_external_issue만 외부 세계에 닿는다
+      if (a.openWorldHint !== (t.name === 'resolve_external_issue')) issues.push('openWorldHint');
       if (a.readOnlyHint && a.destructiveHint) issues.push('읽기 전용인데 파괴');
       if (!a.readOnlyHint && typeof a.idempotentHint !== 'boolean') issues.push('idempotentHint');
       return issues.length ? [`${t.name}: ${issues.join(', ')}`] : [];
@@ -225,6 +226,9 @@ describe('도구 annotations', () => {
     assert.equal(destructive('create_task'), false);
     assert.equal(destructive('update_task'), true);
     assert.equal(destructive('delete_task'), true);
+    // 새 규칙은 기본으로 켜져 여러 작업을 바꾸고, 새 기본 템플릿은 기존 기본을 해제한다
+    assert.equal(destructive('create_automation'), true);
+    assert.equal(destructive('create_export_template'), true);
   });
 });
 
