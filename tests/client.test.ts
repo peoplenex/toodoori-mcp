@@ -139,3 +139,56 @@ describe('ToodooriClient', () => {
     );
   });
 });
+
+describe('서버 오류 안내', () => {
+  const cleanupsForErrors: Array<() => Promise<void>> = [];
+  after(async () => {
+    for (const close of cleanupsForErrors) await close();
+  });
+
+  const internalError = () => ({
+    status: 500,
+    json: { success: false, error: 'Internal Server Error', code: 'INTERNAL_SERVER_ERROR' },
+  });
+
+  it('500의 "Internal Server Error"를 어떤 요청이 실패했는지로 바꾸고 다음 행동을 붙입니다', async () => {
+    const mock = await startMockApi(internalError);
+    cleanupsForErrors.push(mock.close);
+    const api = new ToodooriClient({ ...mock.config, maxRetries: 0 });
+
+    await assert.rejects(api.get('/projects'), (e: unknown) => {
+      assert.ok(e instanceof ToodooriApiError);
+      assert.equal(e.status, 500);
+      assert.match(e.message, /HTTP 500, GET \/projects/);
+      assert.match(e.hint ?? '', /다시 시도/);
+      assert.match(e.hint ?? '', /문의/);
+      return true;
+    });
+  });
+
+  it('내보내기와 첨부 읽기(downloadRaw)의 오류에도 안내를 붙입니다', async () => {
+    const mock = await startMockApi((req) =>
+      req.url.endsWith('/export')
+        ? internalError()
+        : { status: 404, json: { success: false, error: '첨부가 없습니다', code: 'NOT_FOUND' } },
+    );
+    cleanupsForErrors.push(mock.close);
+    const api = new ToodooriClient(mock.config);
+
+    await assert.rejects(
+      api.downloadRaw('/projects/UkLWZg/tasks/export', { method: 'POST', body: {} }),
+      (e: unknown) => {
+        assert.ok(e instanceof ToodooriApiError);
+        assert.match(e.message, /HTTP 500, POST \/projects\/UkLWZg\/tasks\/export/);
+        assert.match(e.hint ?? '', /다시 시도/);
+        return true;
+      },
+    );
+    await assert.rejects(api.downloadRaw('/projects/UkLWZg/tasks/1/attachments/9/download'), (e: unknown) => {
+      assert.ok(e instanceof ToodooriApiError);
+      assert.equal(e.message, '첨부가 없습니다');
+      assert.match(e.hint ?? '', /id가 맞는지/);
+      return true;
+    });
+  });
+});

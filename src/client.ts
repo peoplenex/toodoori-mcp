@@ -61,7 +61,23 @@ export function hintFor(
   if (status === 429) {
     return '요청이 몰렸습니다. 잠시 뒤 다시 시도하세요(클라이언트가 이미 몇 번 재시도한 뒤입니다).';
   }
+  if (status >= 500) {
+    return '투두리 서버 쪽 문제로 보입니다. 잠시 뒤 한 번만 다시 시도하고, 그래도 실패하면 사용자에게 알려 투두리에 문의하게 하세요. 바꾸는 요청이었다면 다시 보내기 전에 조회 도구로 반영됐는지 먼저 확인하세요.';
+  }
   return undefined;
+}
+
+/**
+ * 서버가 준 오류 문구를 고른다.
+ *
+ * 운영 서버는 500의 내부 사정을 숨기려고 "Internal Server Error" 한 줄만 준다. 이 문구만으로는
+ * LLM도 사용자도 무엇이 실패했는지 모른다. 이때는 어떤 요청이 실패했는지를 적어 준다.
+ */
+function errorMessage(status: number, serverMessage: string | undefined, method: string, path: string): string {
+  if (status >= 500 && (!serverMessage || serverMessage === 'Internal Server Error')) {
+    return `투두리 서버 오류로 요청을 끝내지 못했습니다(HTTP ${status}, ${method} ${path}).`;
+  }
+  return serverMessage || `HTTP ${status} (${method} ${path})`;
 }
 
 /**
@@ -305,7 +321,7 @@ export class ToodooriClient implements ToodooriApiClient {
       throw new ToodooriApiError(
         res.status,
         body.code,
-        body.error || `HTTP ${res.status} (${method} ${path})`,
+        errorMessage(res.status, body.error, method, path),
         hintFor(res.status, body.code, this.cfg.origin, this.mode),
       );
     }
@@ -370,19 +386,20 @@ export class ToodooriClient implements ToodooriApiClient {
    */
   async downloadRaw(path: string, opts: { method?: string; body?: unknown } = {}): Promise<RawResponse> {
     assertSafePath(path);
+    const method = opts.method ?? 'GET';
     const headers: Record<string, string> = this.authHeaders();
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
 
     let res: Response;
     try {
       res = await this.send(this.buildUrl(path), {
-        method: opts.method ?? 'GET',
+        method,
         headers,
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
         signal: AbortSignal.timeout(this.cfg.timeoutMs),
       });
     } catch (err) {
-      throw this.networkError(err, opts.method ?? 'GET', path);
+      throw this.networkError(err, method, path);
     }
     if (!res.ok) {
       const text = await res.text();
@@ -392,10 +409,12 @@ export class ToodooriClient implements ToodooriApiClient {
       } catch {
         /* non-JSON error body */
       }
+      // JSON 엔벨로프 경로와 같은 안내를 붙인다(내보내기, 첨부 읽기도 다음 행동을 알 수 있게).
       throw new ToodooriApiError(
         res.status,
         body.code,
-        body.error || `HTTP ${res.status} (${opts.method ?? 'GET'} ${path})`,
+        errorMessage(res.status, body.error, method, path),
+        hintFor(res.status, body.code, this.cfg.origin, this.mode),
       );
     }
     const bytes = new Uint8Array(await res.arrayBuffer());
