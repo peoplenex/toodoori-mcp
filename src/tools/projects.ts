@@ -3,6 +3,7 @@ import type { ToolContext } from './context.js';
 import { run } from '../result.js';
 import { shapeContent } from '../content.js';
 import { contentModeParam, projectId } from '../schema.js';
+import { apiPath } from '../path.js';
 
 /** 프로젝트/스테이지 조회 도구 */
 export function registerProjectTools(ctx: ToolContext): void {
@@ -27,7 +28,7 @@ export function registerProjectTools(ctx: ToolContext): void {
       inputSchema: { projectId, contentMode: contentModeParam },
     },
     async ({ projectId, contentMode }) =>
-      run(async () => shapeContent(await api.get(`/projects/${projectId}/details`), contentMode ?? 'none')),
+      run(async () => shapeContent(await api.get(apiPath`/projects/${projectId}/details`), contentMode ?? 'none')),
   );
 
   defineTool(
@@ -37,6 +38,6 @@ export function registerProjectTools(ctx: ToolContext): void {
       description: '프로젝트의 스테이지(칸반 컬럼) 목록. create_task/move_task에 쓸 raw stageId 확보용.',
       inputSchema: { projectId },
     },
-    async ({ projectId }) => run(() => api.get(`/projects/${projectId}/stages`)),
+    async ({ projectId }) => run(() => api.get(apiPath`/projects/${projectId}/stages`)),
   );
 }

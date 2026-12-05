@@ -3,6 +3,7 @@ import { defineTool } from './define.js';
 import type { ToolContext } from './context.js';
 import { clean, run } from '../result.js';
 import { projectId, taskNumber } from '../schema.js';
+import { apiPath } from '../path.js';
 
 /** 라벨 도구 */
 export function registerLabelTools(ctx: ToolContext): void {
@@ -44,6 +45,6 @@ export function registerLabelTools(ctx: ToolContext): void {
       },
     },
     async ({ projectId, taskNumber, add, remove }) =>
-      run(() => api.patch(`/projects/${projectId}/tasks/${taskNumber}/labels`, clean({ add, remove }))),
+      run(() => api.patch(apiPath`/projects/${projectId}/tasks/${taskNumber}/labels`, clean({ add, remove }))),
   );
 }

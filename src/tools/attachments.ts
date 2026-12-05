@@ -5,6 +5,7 @@ import type { ToolContext } from './context.js';
 import { run } from '../result.js';
 import { projectId, taskNumber, TEXT_MIME } from '../schema.js';
 import { resolveUpload, uploadInputSchema } from '../upload.js';
+import { apiPath } from '../path.js';
 
 /** 작업 첨부 도구 (attachment 자격 필요) */
 export function registerAttachmentTools(ctx: ToolContext): void {
@@ -55,7 +56,7 @@ export function registerAttachmentTools(ctx: ToolContext): void {
           { content, filePath, originalName },
           { uploadRoots: ctx.uploadRoots, allowFilePath: local },
         );
-        return api.postFile(`/projects/${projectId}/tasks/${taskNumber}/attachments`, {
+        return api.postFile(apiPath`/projects/${projectId}/tasks/${taskNumber}/attachments`, {
           bytes: file.bytes,
           filename: file.filename,
           mimeType,
@@ -78,7 +79,7 @@ export function registerAttachmentTools(ctx: ToolContext): void {
     },
     async ({ projectId, taskNumber, attachmentId, maxChars }) =>
       run(async () => {
-        const base = `/projects/${projectId}/tasks/${taskNumber}/attachments`;
+        const base = apiPath`/projects/${projectId}/tasks/${taskNumber}/attachments`;
         const list = await api.get<unknown>(base);
         const arr = Array.isArray(list)
           ? (list as Array<{ id: number; originalName?: string; mimeType?: string; fileSize?: number }>)
@@ -89,7 +90,7 @@ export function registerAttachmentTools(ctx: ToolContext): void {
         }
         const mime = meta.mimeType || 'application/octet-stream';
         if (TEXT_MIME.test(mime)) {
-          const { bytes } = await api.downloadRaw(`${base}/${attachmentId}/download`);
+          const { bytes } = await api.downloadRaw(`${base}${apiPath`/${attachmentId}/download`}`);
           const limit = maxChars ?? 20000;
           const full = Buffer.from(bytes).toString('utf8');
           return {
@@ -101,7 +102,7 @@ export function registerAttachmentTools(ctx: ToolContext): void {
             text: full.slice(0, limit),
           };
         }
-        const download = await api.get(`${base}/${attachmentId}/url`);
+        const download = await api.get(`${base}${apiPath`/${attachmentId}/url`}`);
         return {
           id: attachmentId,
           originalName: meta.originalName,

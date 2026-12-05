@@ -4,6 +4,7 @@ import { ToodooriApiError } from '../client.js';
 import type { ToolContext } from './context.js';
 import { clean, run } from '../result.js';
 import { projectId } from '../schema.js';
+import { apiPath } from '../path.js';
 
 /**
  * 통계 도구.
@@ -55,7 +56,7 @@ export function registerStatisticsTools(ctx: ToolContext): void {
     },
     async ({ projectId, kind, from, to, date, months, timezone, stageIds, cursor, limit }) =>
       run(() => {
-        const base = `/projects/${projectId}/statistics`;
+        const base = apiPath`/projects/${projectId}/statistics`;
         const query = clean({
           from,
           to,
@@ -68,12 +69,12 @@ export function registerStatisticsTools(ctx: ToolContext): void {
 
         if (kind === 'daily-history-tasks') {
           if (!date) throw new ToodooriApiError(400, 'VALIDATION_ERROR', 'daily-history-tasks는 date가 필요합니다.');
-          return api.get(`${base}/daily-history/${date}/tasks`, query);
+          return api.get(`${base}${apiPath`/daily-history/${date}/tasks`}`, query);
         }
         if ((kind === 'daily-history' || kind === 'let-go') && (!from || !to)) {
           throw new ToodooriApiError(400, 'VALIDATION_ERROR', `${kind}는 from·to가 필요합니다.`);
         }
-        return api.get(`${base}/${kind}`, query);
+        return api.get(`${base}${apiPath`/${kind}`}`, query);
       }),
   );
 }

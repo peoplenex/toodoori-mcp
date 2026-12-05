@@ -1,4 +1,5 @@
 import { ToodooriApiError, type ToodooriApiClient } from './client.js';
+import { apiPath } from './path.js';
 
 interface SubProjectSummary {
   id: string;
@@ -86,7 +87,7 @@ export class SubProjectIndex {
     const hit = this.cache.get(projectId);
     if (hit && Date.now() - hit.at < this.ttlMs) return hit.items;
 
-    const raw = await this.api.get<unknown>(`/projects/${projectId}/sub-projects`, { includeArchived: true });
+    const raw = await this.api.get<unknown>(apiPath`/projects/${projectId}/sub-projects`, { includeArchived: true });
     const items = Array.isArray(raw) ? (raw as SubProjectSummary[]) : [];
     this.cache.set(projectId, { at: Date.now(), items });
     return items;

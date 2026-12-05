@@ -4,6 +4,7 @@ import type { ToolContext } from './context.js';
 import { clean, run } from '../result.js';
 import { markdownEnvelope, shapeContent } from '../content.js';
 import { contentModeParam, projectId, subProjectIdStr } from '../schema.js';
+import { apiPath } from '../path.js';
 
 /** 하위 프로젝트 도구 */
 export function registerSubProjectTools(ctx: ToolContext): void {
@@ -16,7 +17,7 @@ export function registerSubProjectTools(ctx: ToolContext): void {
       inputSchema: { projectId, includeArchived: z.boolean().optional() },
     },
     async ({ projectId, includeArchived }) =>
-      run(() => api.get(`/projects/${projectId}/sub-projects`, clean({ includeArchived }))),
+      run(() => api.get(apiPath`/projects/${projectId}/sub-projects`, clean({ includeArchived }))),
   );
 
   defineTool(
@@ -27,7 +28,7 @@ export function registerSubProjectTools(ctx: ToolContext): void {
       inputSchema: { subProjectId: subProjectIdStr, contentMode: contentModeParam },
     },
     async ({ subProjectId, contentMode }) =>
-      run(async () => shapeContent(await api.get(`/sub-projects/${subProjectId}`), contentMode ?? 'full')),
+      run(async () => shapeContent(await api.get(apiPath`/sub-projects/${subProjectId}`), contentMode ?? 'full')),
   );
 
   defineTool(
@@ -49,7 +50,7 @@ export function registerSubProjectTools(ctx: ToolContext): void {
     async ({ subProjectId, content, ...rest }) =>
       run(() =>
         api.patch(
-          `/sub-projects/${subProjectId}`,
+          apiPath`/sub-projects/${subProjectId}`,
           clean({
             ...rest,
             content: content === undefined ? undefined : content === null ? null : markdownEnvelope(content),

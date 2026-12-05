@@ -64,6 +64,27 @@ export function hintFor(
   return undefined;
 }
 
+/**
+ * 경로가 API 경로 모양인지 마지막으로 확인한다.
+ *
+ * 도구는 apiPath로 경로를 만들어 값마다 검사한다. 그래도 새 도구가 그 길을 거치지 않고
+ * 값을 그대로 붙이면 `?`나 `#`이 뒤 경로를 잘라 내고, `..`이 위 경로로 올라가 다른 API를
+ * 부를 수 있다. 보내기 전에 한 번 더 막는다. 칸이 점으로 시작할 수 없게 해 `.`과 `..`을 막고,
+ * `%`를 받지 않아 `%2e%2e`(URL 해석기는 이것도 `..`으로 본다)도 막는다.
+ */
+const SAFE_PATH = /^(?:\/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)+$/;
+
+function assertSafePath(path: string): void {
+  if (!SAFE_PATH.test(path)) {
+    throw new ToodooriApiError(
+      400,
+      'INVALID_PATH',
+      `API 경로 모양이 아니라 보내지 않았습니다: ${JSON.stringify(path.slice(0, 80))}`,
+      '도구 인자의 id에 /, ?, #, 공백 같은 글자가 섞이지 않았는지 확인하세요. 목록이나 조회 도구가 돌려준 값을 그대로 쓰세요.',
+    );
+  }
+}
+
 export interface RequestOptions {
   query?: Record<string, string | number | boolean | undefined | null>;
   body?: unknown;
@@ -217,6 +238,7 @@ export class ToodooriClient implements ToodooriApiClient {
   }
 
   async request<T = unknown>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
+    assertSafePath(path);
     const headers: Record<string, string> = { ...this.authHeaders(), Accept: 'application/json' };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
 
@@ -321,6 +343,7 @@ export class ToodooriClient implements ToodooriApiClient {
    * base64 인코딩 없이 raw 바이트를 그대로 전송한다, 서버 multipart 엔드포인트는 `file` 필드를 기대한다.
    */
   async postFile<T = unknown>(path: string, file: UploadFile): Promise<T> {
+    assertSafePath(path);
     const form = new FormData();
     // Buffer/readFile은 Uint8Array<ArrayBufferLike>라 Blob<ArrayBuffer> 제약과 어긋난다 → ArrayBuffer 기반 뷰로 정규화.
     const blob = new Blob([new Uint8Array(file.bytes)], { type: file.mimeType || 'application/octet-stream' });
@@ -346,6 +369,7 @@ export class ToodooriClient implements ToodooriApiClient {
    * 첨부 다운로드, 회고 markdown 내보내기, 작업 내보내기(POST + body)에 사용.
    */
   async downloadRaw(path: string, opts: { method?: string; body?: unknown } = {}): Promise<RawResponse> {
+    assertSafePath(path);
     const headers: Record<string, string> = this.authHeaders();
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
 

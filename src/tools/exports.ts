@@ -5,6 +5,7 @@ import { clean, run } from '../result.js';
 import { truncate } from '../content.js';
 import { projectId } from '../schema.js';
 import { isTextEntry, readZipEntries } from '../zip.js';
+import { apiPath } from '../path.js';
 
 const templateId = z.number().int().min(1).describe('템플릿 id. list_export_templates 응답의 id.');
 
@@ -36,7 +37,7 @@ export function registerExportTools(ctx: ToolContext): void {
     },
     async ({ projectId, taskNumbers, outputType, format, templateId, includeAttachments }) =>
       run(async () => {
-        const { contentType, bytes } = await api.downloadRaw(`/projects/${projectId}/tasks/export`, {
+        const { contentType, bytes } = await api.downloadRaw(apiPath`/projects/${projectId}/tasks/export`, {
           method: 'POST',
           body: clean({
             taskNumbers,
@@ -101,7 +102,7 @@ export function registerExportTools(ctx: ToolContext): void {
         isDefault: z.boolean().optional(),
       },
     },
-    async ({ templateId, ...body }) => run(() => api.put(`/export-templates/${templateId}`, clean(body))),
+    async ({ templateId, ...body }) => run(() => api.put(apiPath`/export-templates/${templateId}`, clean(body))),
   );
 
   defineTool(
@@ -111,7 +112,7 @@ export function registerExportTools(ctx: ToolContext): void {
       description: '내보내기 템플릿 삭제.',
       inputSchema: { templateId },
     },
-    async ({ templateId }) => run(() => api.delete(`/export-templates/${templateId}`)),
+    async ({ templateId }) => run(() => api.delete(apiPath`/export-templates/${templateId}`)),
   );
 
   defineTool(

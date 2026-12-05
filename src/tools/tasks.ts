@@ -5,6 +5,7 @@ import { clean, run } from '../result.js';
 import { markdownEnvelope, shapeContent } from '../content.js';
 import { contentModeParam, DEFAULT_SEARCH_LIMIT, projectId, searchCommon, stageId, taskNumber } from '../schema.js';
 import { SubProjectIndex } from '../lookup.js';
+import { apiPath } from '../path.js';
 
 /** 작업 검색/조회/변경 도구 */
 export function registerTaskTools(ctx: ToolContext): void {
@@ -57,7 +58,7 @@ export function registerTaskTools(ctx: ToolContext): void {
         await subProjects.assertBelongs(projectId, rest.subProjectId);
         return shapeContent(
           await api.post(
-            `/projects/${projectId}/tasks/search`,
+            apiPath`/projects/${projectId}/tasks/search`,
             clean({ ...rest, limit: limit ?? DEFAULT_SEARCH_LIMIT }),
           ),
           contentMode ?? 'preview',
@@ -74,7 +75,7 @@ export function registerTaskTools(ctx: ToolContext): void {
     },
     async ({ projectId, taskNumber, contentMode }) =>
       run(async () =>
-        shapeContent(await api.get(`/projects/${projectId}/tasks/${taskNumber}/full`), contentMode ?? 'full'),
+        shapeContent(await api.get(apiPath`/projects/${projectId}/tasks/${taskNumber}/full`), contentMode ?? 'full'),
       ),
   );
 
@@ -101,7 +102,7 @@ export function registerTaskTools(ctx: ToolContext): void {
       run(async () => {
         await subProjects.assertBelongs(projectId, rest.subProjectId);
         return api.post(
-          `/projects/${projectId}/tasks`,
+          apiPath`/projects/${projectId}/tasks`,
           clean({ ...rest, content: content ? markdownEnvelope(content) : undefined }),
         );
       }),
@@ -132,7 +133,7 @@ export function registerTaskTools(ctx: ToolContext): void {
       run(async () => {
         await subProjects.assertBelongs(projectId, rest.subProjectId);
         return api.put(
-          `/projects/${projectId}/tasks/${taskNumber}`,
+          apiPath`/projects/${projectId}/tasks/${taskNumber}`,
           clean({
             ...rest,
             content: content === undefined ? undefined : content === null ? null : markdownEnvelope(content),
@@ -150,7 +151,7 @@ export function registerTaskTools(ctx: ToolContext): void {
       inputSchema: { projectId, taskNumber, stageId: stageId.describe('목적지 스테이지 raw id') },
     },
     async ({ projectId, taskNumber, stageId }) =>
-      run(() => api.put(`/projects/${projectId}/tasks/${taskNumber}/move`, { stageId })),
+      run(() => api.put(apiPath`/projects/${projectId}/tasks/${taskNumber}/move`, { stageId })),
   );
 
   defineTool(
@@ -165,7 +166,7 @@ export function registerTaskTools(ctx: ToolContext): void {
       },
     },
     async ({ projectId, taskNumbers, targetStageId }) =>
-      run(() => api.post(`/projects/${projectId}/tasks/bulk-move`, { taskNumbers, targetStageId })),
+      run(() => api.post(apiPath`/projects/${projectId}/tasks/bulk-move`, { taskNumbers, targetStageId })),
   );
 
   defineTool(
@@ -176,7 +177,7 @@ export function registerTaskTools(ctx: ToolContext): void {
       inputSchema: { projectId, taskNumber },
     },
     async ({ projectId, taskNumber }) =>
-      run(() => api.post(`/projects/${projectId}/tasks/${taskNumber}/archive`, undefined)),
+      run(() => api.post(apiPath`/projects/${projectId}/tasks/${taskNumber}/archive`, undefined)),
   );
 
   defineTool(
@@ -187,7 +188,7 @@ export function registerTaskTools(ctx: ToolContext): void {
       inputSchema: { projectId, taskNumbers: z.array(z.number().int()).max(100) },
     },
     async ({ projectId, taskNumbers }) =>
-      run(() => api.post(`/projects/${projectId}/tasks/bulk-archive`, { taskNumbers })),
+      run(() => api.post(apiPath`/projects/${projectId}/tasks/bulk-archive`, { taskNumbers })),
   );
 
   defineTool(
@@ -198,7 +199,7 @@ export function registerTaskTools(ctx: ToolContext): void {
       inputSchema: { projectId, taskNumber },
     },
     async ({ projectId, taskNumber }) =>
-      run(() => api.post(`/projects/${projectId}/tasks/${taskNumber}/unarchive`, undefined)),
+      run(() => api.post(apiPath`/projects/${projectId}/tasks/${taskNumber}/unarchive`, undefined)),
   );
 
   defineTool(
@@ -209,7 +210,7 @@ export function registerTaskTools(ctx: ToolContext): void {
       inputSchema: { projectId, taskNumbers: z.array(z.number().int()).max(100) },
     },
     async ({ projectId, taskNumbers }) =>
-      run(() => api.post(`/projects/${projectId}/tasks/bulk-unarchive`, { taskNumbers })),
+      run(() => api.post(apiPath`/projects/${projectId}/tasks/bulk-unarchive`, { taskNumbers })),
   );
 
   defineTool(
@@ -222,7 +223,8 @@ export function registerTaskTools(ctx: ToolContext): void {
         taskNumbers: z.array(z.number().int()).min(1).max(100).describe('복원할 작업 번호들'),
       },
     },
-    async ({ projectId, taskNumbers }) => run(() => api.post(`/projects/${projectId}/tasks/restore`, { taskNumbers })),
+    async ({ projectId, taskNumbers }) =>
+      run(() => api.post(apiPath`/projects/${projectId}/tasks/restore`, { taskNumbers })),
   );
 
   defineTool(
@@ -232,7 +234,7 @@ export function registerTaskTools(ctx: ToolContext): void {
       description: '보관함 통계(보관 작업 수 등).',
       inputSchema: { projectId },
     },
-    async ({ projectId }) => run(() => api.get(`/projects/${projectId}/tasks/archive-stats`)),
+    async ({ projectId }) => run(() => api.get(apiPath`/projects/${projectId}/tasks/archive-stats`)),
   );
 
   defineTool(
@@ -242,7 +244,7 @@ export function registerTaskTools(ctx: ToolContext): void {
       description: '작업 소프트 삭제(restore 가능). 사용자 확인 후 호출 권장.',
       inputSchema: { projectId, taskNumber },
     },
-    async ({ projectId, taskNumber }) => run(() => api.delete(`/projects/${projectId}/tasks/${taskNumber}`)),
+    async ({ projectId, taskNumber }) => run(() => api.delete(apiPath`/projects/${projectId}/tasks/${taskNumber}`)),
   );
 
   defineTool(
@@ -258,7 +260,7 @@ export function registerTaskTools(ctx: ToolContext): void {
       },
     },
     async ({ projectId, taskNumber, title, dueDate }) =>
-      run(() => api.post(`/projects/${projectId}/tasks/${taskNumber}/checklists`, clean({ title, dueDate }))),
+      run(() => api.post(apiPath`/projects/${projectId}/tasks/${taskNumber}/checklists`, clean({ title, dueDate }))),
   );
 
   defineTool(
@@ -276,7 +278,7 @@ export function registerTaskTools(ctx: ToolContext): void {
       },
     },
     async ({ projectId, taskNumber, itemId, ...rest }) =>
-      run(() => api.put(`/projects/${projectId}/tasks/${taskNumber}/checklists/${itemId}`, clean(rest))),
+      run(() => api.put(apiPath`/projects/${projectId}/tasks/${taskNumber}/checklists/${itemId}`, clean(rest))),
   );
 
   defineTool(
@@ -287,6 +289,8 @@ export function registerTaskTools(ctx: ToolContext): void {
       inputSchema: { projectId, taskNumber, content: z.string().min(1).describe('노트 본문(markdown)') },
     },
     async ({ projectId, taskNumber, content }) =>
-      run(() => api.post(`/projects/${projectId}/tasks/${taskNumber}/notes`, { content: markdownEnvelope(content) })),
+      run(() =>
+        api.post(apiPath`/projects/${projectId}/tasks/${taskNumber}/notes`, { content: markdownEnvelope(content) }),
+      ),
   );
 }

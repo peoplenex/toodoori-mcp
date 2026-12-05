@@ -4,6 +4,7 @@ import type { ToolContext } from './context.js';
 import { clean, run } from '../result.js';
 import { markdownEnvelope, shapeContent } from '../content.js';
 import { contentModeParam, projectId, subProjectIdStr, taskNumber } from '../schema.js';
+import { apiPath } from '../path.js';
 
 const noteId = z.string().describe('인코딩된 노트 id. list_sub_project_notes 응답의 id.');
 
@@ -24,7 +25,7 @@ export function registerWorkspaceTools(ctx: ToolContext): void {
       inputSchema: { projectId, contentMode: contentModeParam },
     },
     async ({ projectId, contentMode }) =>
-      run(async () => shapeContent(await api.get(`/projects/${projectId}/brief`), contentMode ?? 'full')),
+      run(async () => shapeContent(await api.get(apiPath`/projects/${projectId}/brief`), contentMode ?? 'full')),
   );
 
   defineTool(
@@ -36,7 +37,10 @@ export function registerWorkspaceTools(ctx: ToolContext): void {
     },
     async ({ projectId, content }) =>
       run(async () =>
-        shapeContent(await api.put(`/projects/${projectId}/brief`, { content: markdownEnvelope(content) }), 'full'),
+        shapeContent(
+          await api.put(apiPath`/projects/${projectId}/brief`, { content: markdownEnvelope(content) }),
+          'full',
+        ),
       ),
   );
 
@@ -49,7 +53,7 @@ export function registerWorkspaceTools(ctx: ToolContext): void {
       inputSchema: { subProjectId: subProjectIdStr, contentMode: contentModeParam },
     },
     async ({ subProjectId, contentMode }) =>
-      run(async () => shapeContent(await api.get(`/sub-projects/${subProjectId}/notes`), contentMode ?? 'full')),
+      run(async () => shapeContent(await api.get(apiPath`/sub-projects/${subProjectId}/notes`), contentMode ?? 'full')),
   );
 
   defineTool(
@@ -62,7 +66,7 @@ export function registerWorkspaceTools(ctx: ToolContext): void {
     async ({ subProjectId, content }) =>
       run(async () =>
         shapeContent(
-          await api.post(`/sub-projects/${subProjectId}/notes`, { content: markdownEnvelope(content) }),
+          await api.post(apiPath`/sub-projects/${subProjectId}/notes`, { content: markdownEnvelope(content) }),
           'full',
         ),
       ),
@@ -78,7 +82,7 @@ export function registerWorkspaceTools(ctx: ToolContext): void {
     async ({ subProjectId, noteId, content }) =>
       run(async () =>
         shapeContent(
-          await api.put(`/sub-projects/${subProjectId}/notes/${noteId}`, { content: markdownEnvelope(content) }),
+          await api.put(apiPath`/sub-projects/${subProjectId}/notes/${noteId}`, { content: markdownEnvelope(content) }),
           'full',
         ),
       ),
@@ -91,7 +95,7 @@ export function registerWorkspaceTools(ctx: ToolContext): void {
       description: '하위 프로젝트 노트 소프트 삭제.',
       inputSchema: { subProjectId: subProjectIdStr, noteId },
     },
-    async ({ subProjectId, noteId }) => run(() => api.delete(`/sub-projects/${subProjectId}/notes/${noteId}`)),
+    async ({ subProjectId, noteId }) => run(() => api.delete(apiPath`/sub-projects/${subProjectId}/notes/${noteId}`)),
   );
 
   // ── 작업 관계 ──
@@ -103,7 +107,8 @@ export function registerWorkspaceTools(ctx: ToolContext): void {
         '한 작업의 관계 목록. blocks(이 작업이 막고 있는 것)·dependsOn(이 작업을 막고 있는 것)·related로 나뉘어 온다.',
       inputSchema: { projectId, taskNumber },
     },
-    async ({ projectId, taskNumber }) => run(() => api.get(`/projects/${projectId}/tasks/${taskNumber}/relations`)),
+    async ({ projectId, taskNumber }) =>
+      run(() => api.get(apiPath`/projects/${projectId}/tasks/${taskNumber}/relations`)),
   );
 
   defineTool(
@@ -120,7 +125,9 @@ export function registerWorkspaceTools(ctx: ToolContext): void {
       },
     },
     async ({ projectId, taskNumber, targetTaskNumber, relationType }) =>
-      run(() => api.post(`/projects/${projectId}/tasks/${taskNumber}/relations`, { targetTaskNumber, relationType })),
+      run(() =>
+        api.post(apiPath`/projects/${projectId}/tasks/${taskNumber}/relations`, { targetTaskNumber, relationType }),
+      ),
   );
 
   defineTool(
@@ -131,7 +138,7 @@ export function registerWorkspaceTools(ctx: ToolContext): void {
       inputSchema: { projectId, taskNumber, relationId: z.number().int().min(1) },
     },
     async ({ projectId, taskNumber, relationId }) =>
-      run(() => api.delete(`/projects/${projectId}/tasks/${taskNumber}/relations/${relationId}`)),
+      run(() => api.delete(apiPath`/projects/${projectId}/tasks/${taskNumber}/relations/${relationId}`)),
   );
 
   // ── 외부 링크 (Jira 등) ──
@@ -162,7 +169,7 @@ export function registerWorkspaceTools(ctx: ToolContext): void {
     async ({ projectId, taskNumber, url, title, provider }) =>
       run(() =>
         api.post(
-          `/projects/${projectId}/tasks/${taskNumber}/external-links`,
+          apiPath`/projects/${projectId}/tasks/${taskNumber}/external-links`,
           clean({ provider: provider ?? 'jira', url, title }),
         ),
       ),
@@ -176,6 +183,6 @@ export function registerWorkspaceTools(ctx: ToolContext): void {
       inputSchema: { projectId, taskNumber, linkId: z.number().int().min(1) },
     },
     async ({ projectId, taskNumber, linkId }) =>
-      run(() => api.delete(`/projects/${projectId}/tasks/${taskNumber}/external-links/${linkId}`)),
+      run(() => api.delete(apiPath`/projects/${projectId}/tasks/${taskNumber}/external-links/${linkId}`)),
   );
 }

@@ -3,6 +3,7 @@ import { defineTool } from './define.js';
 import type { ToolContext } from './context.js';
 import { clean, run } from '../result.js';
 import { projectId } from '../schema.js';
+import { apiPath } from '../path.js';
 
 const ruleId = z.string().describe('규칙 id. list_automations 응답의 id를 그대로 쓴다.');
 
@@ -35,7 +36,7 @@ export function registerAutomationTools(ctx: ToolContext): void {
       description: '프로젝트의 자동화 규칙 목록. 실행 실패로 꺼진 규칙도 여기 보인다(enabled=false).',
       inputSchema: { projectId },
     },
-    async ({ projectId }) => run(() => api.get(`/projects/${projectId}/automations`)),
+    async ({ projectId }) => run(() => api.get(apiPath`/projects/${projectId}/automations`)),
   );
 
   defineTool(
@@ -45,7 +46,7 @@ export function registerAutomationTools(ctx: ToolContext): void {
       description: '자동화 규칙 상세. 꺼진 규칙이면 recentFailedLogs에 최근 실패 사유가 담겨 온다.',
       inputSchema: { projectId, ruleId },
     },
-    async ({ projectId, ruleId }) => run(() => api.get(`/projects/${projectId}/automations/${ruleId}`)),
+    async ({ projectId, ruleId }) => run(() => api.get(apiPath`/projects/${projectId}/automations/${ruleId}`)),
   );
 
   defineTool(
@@ -63,7 +64,7 @@ export function registerAutomationTools(ctx: ToolContext): void {
         priority: z.number().int().optional().describe('클수록 먼저 실행(기본 0)'),
       },
     },
-    async ({ projectId, ...body }) => run(() => api.post(`/projects/${projectId}/automations`, clean(body))),
+    async ({ projectId, ...body }) => run(() => api.post(apiPath`/projects/${projectId}/automations`, clean(body))),
   );
 
   defineTool(
@@ -82,7 +83,7 @@ export function registerAutomationTools(ctx: ToolContext): void {
       },
     },
     async ({ projectId, ruleId, ...body }) =>
-      run(() => api.patch(`/projects/${projectId}/automations/${ruleId}`, clean(body))),
+      run(() => api.patch(apiPath`/projects/${projectId}/automations/${ruleId}`, clean(body))),
   );
 
   defineTool(
@@ -92,7 +93,7 @@ export function registerAutomationTools(ctx: ToolContext): void {
       description: '자동화 규칙 활성/비활성 뒤집기. 실패로 꺼진 규칙을 원인 해결 후 되살릴 때 쓴다.',
       inputSchema: { projectId, ruleId },
     },
-    async ({ projectId, ruleId }) => run(() => api.post(`/projects/${projectId}/automations/${ruleId}/toggle`)),
+    async ({ projectId, ruleId }) => run(() => api.post(apiPath`/projects/${projectId}/automations/${ruleId}/toggle`)),
   );
 
   defineTool(
@@ -102,7 +103,7 @@ export function registerAutomationTools(ctx: ToolContext): void {
       description: '자동화 규칙 삭제.',
       inputSchema: { projectId, ruleId },
     },
-    async ({ projectId, ruleId }) => run(() => api.delete(`/projects/${projectId}/automations/${ruleId}`)),
+    async ({ projectId, ruleId }) => run(() => api.delete(apiPath`/projects/${projectId}/automations/${ruleId}`)),
   );
 
   defineTool(
@@ -113,7 +114,7 @@ export function registerAutomationTools(ctx: ToolContext): void {
         '규칙 하나를 지금 실행한다. 대상 작업이 실제로 바뀌므로 사용자 확인 후 호출. 결과에 몇 건이 바뀌었는지 담긴다.',
       inputSchema: { projectId, ruleId },
     },
-    async ({ projectId, ruleId }) => run(() => api.post(`/projects/${projectId}/automations/${ruleId}/trigger`)),
+    async ({ projectId, ruleId }) => run(() => api.post(apiPath`/projects/${projectId}/automations/${ruleId}/trigger`)),
   );
 
   defineTool(
@@ -124,6 +125,6 @@ export function registerAutomationTools(ctx: ToolContext): void {
         '프로젝트의 스케줄 규칙을 모두 지금 실행한다. 범위가 넓어 되돌리기 어렵다, 사용자가 명시적으로 요청했을 때만.',
       inputSchema: { projectId },
     },
-    async ({ projectId }) => run(() => api.post(`/projects/${projectId}/automations/trigger-schedules`)),
+    async ({ projectId }) => run(() => api.post(apiPath`/projects/${projectId}/automations/trigger-schedules`)),
   );
 }

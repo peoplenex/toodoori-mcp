@@ -5,6 +5,7 @@ import { clean, run } from '../result.js';
 import { markdownEnvelope, shapeContent } from '../content.js';
 import { contentModeParam } from '../schema.js';
 import { resolveUpload, uploadInputSchema } from '../upload.js';
+import { apiPath } from '../path.js';
 
 const retrospectiveId = z.number().int().min(1).describe('회고 id(raw 정수). list_retrospectives 응답의 id.');
 const globalTaskIds = z
@@ -57,7 +58,7 @@ export function registerRetrospectiveTools(ctx: ToolContext): void {
     async ({ retrospectiveId, includeTasks, contentMode }) =>
       run(async () =>
         shapeContent(
-          await api.get(`/retrospectives/${retrospectiveId}`, clean({ includeTasks })),
+          await api.get(apiPath`/retrospectives/${retrospectiveId}`, clean({ includeTasks })),
           contentMode ?? 'full',
         ),
       ),
@@ -105,7 +106,7 @@ export function registerRetrospectiveTools(ctx: ToolContext): void {
       run(async () =>
         shapeContent(
           await api.patch(
-            `/retrospectives/${retrospectiveId}`,
+            apiPath`/retrospectives/${retrospectiveId}`,
             clean({ ...rest, content: content === undefined ? undefined : markdownEnvelope(content) }),
           ),
           'full',
@@ -120,7 +121,7 @@ export function registerRetrospectiveTools(ctx: ToolContext): void {
       description: '회고 소프트 삭제. 사용자 확인 후 호출 권장.',
       inputSchema: { retrospectiveId },
     },
-    async ({ retrospectiveId }) => run(() => api.delete(`/retrospectives/${retrospectiveId}`)),
+    async ({ retrospectiveId }) => run(() => api.delete(apiPath`/retrospectives/${retrospectiveId}`)),
   );
 
   defineTool(
@@ -132,7 +133,7 @@ export function registerRetrospectiveTools(ctx: ToolContext): void {
     },
     async ({ retrospectiveId }) =>
       run(async () => {
-        const { bytes } = await api.downloadRaw(`/retrospectives/${retrospectiveId}/export`);
+        const { bytes } = await api.downloadRaw(apiPath`/retrospectives/${retrospectiveId}/export`);
         return Buffer.from(bytes).toString('utf8');
       }),
   );
@@ -176,7 +177,7 @@ export function registerRetrospectiveTools(ctx: ToolContext): void {
           fileSize?: number;
           mimeType?: string;
         }>('/uploads', { bytes: file.bytes, filename: file.filename, mimeType });
-        const linked = await api.patch(`/retrospectives/${retrospectiveId}`, {
+        const linked = await api.patch(apiPath`/retrospectives/${retrospectiveId}`, {
           addAttachments: [
             {
               storageKey: uploaded.storageKey,
@@ -202,6 +203,8 @@ export function registerRetrospectiveTools(ctx: ToolContext): void {
       },
     },
     async ({ retrospectiveId, attachmentId, expiresIn }) =>
-      run(() => api.get(`/retrospectives/${retrospectiveId}/attachments/${attachmentId}/url`, clean({ expiresIn }))),
+      run(() =>
+        api.get(apiPath`/retrospectives/${retrospectiveId}/attachments/${attachmentId}/url`, clean({ expiresIn })),
+      ),
   );
 }
