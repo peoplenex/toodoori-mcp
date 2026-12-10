@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { envelopeToMarkdown, markdownEnvelope, shapeContent, truncate } from '../src/content.js';
+import { envelopeToMarkdown, markdownEnvelope, momentReferenceLine, shapeContent, truncate } from '../src/content.js';
 
 /** 서버가 실제로 돌려주는 모양의 TipTap 봉투를 만든다. */
 function tiptap(content: unknown[]): Record<string, unknown> {
@@ -163,5 +163,54 @@ describe('truncate', () => {
     const out = truncate('가'.repeat(20), 5);
     assert.ok(out.startsWith('가'.repeat(5)));
     assert.ok(out.includes('15자'));
+  });
+});
+
+describe("글 본문의 '지금' 참조 (momentReference)", () => {
+  const momentRef = (recordedAt: unknown = '2026-12-09T14:20:00+09:00') => ({
+    type: 'momentReference',
+    attrs: { momentId: 4242, recordedAt },
+  });
+
+  it('앞뒤 문단과 나뉜 한 줄로 적고 momentId는 싣지 않는다', () => {
+    const md = envelopeToMarkdown(tiptap([paragraph('앞 문단'), momentRef(), paragraph('뒤 문단')]));
+    assert.equal(md, "앞 문단\n\n'지금' 기록: 2026-12-09 14:20\n\n뒤 문단");
+    assert.ok(!md?.includes('4242'));
+  });
+
+  it('Z로 끝나면 UTC 벽시계를 그대로 쓴다', () => {
+    assert.equal(momentReferenceLine({ recordedAt: '2026-12-09T05:20:00.000Z' }), "'지금' 기록: 2026-12-09 05:20");
+  });
+
+  for (const [label, recordedAt] of [
+    ['오프셋이 없으면', '2026-12-09T14:20:00'],
+    ['시각이 범위 밖이면', '2026-12-09T24:00:00Z'],
+    ['문자열이 아니면', 1765257600000],
+  ] as const) {
+    it(`recordedAt이 ${label} 쌍점 없이 이름만 적는다`, () => {
+      assert.equal(momentReferenceLine({ recordedAt }), "'지금' 기록");
+    });
+  }
+
+  it('참조만 있고 평문이 없는 본문도 한 줄이 남는다', () => {
+    assert.equal(envelopeToMarkdown(tiptap([momentRef()])), "'지금' 기록: 2026-12-09 14:20");
+  });
+
+  it('모르는 에디터 본문을 긁을 때도 attrs 값은 싣지 않는다', () => {
+    const md = envelopeToMarkdown({
+      version: '1.0',
+      editor: 'unknown',
+      format: 'custom',
+      data: { blocks: [{ text: '남긴 글' }, momentRef(), { attrs: { src: 'https://example.com/a.png' } }] },
+    });
+    assert.equal(md, "남긴 글\n'지금' 기록: 2026-12-09 14:20");
+  });
+
+  it('목록 미리보기(preview)에도 momentId와 원래 시각 문자열이 나가지 않는다', () => {
+    const shaped = shapeContent({ items: [{ id: 1, content: tiptap([momentRef()]) }] }, 'preview');
+    const out = JSON.stringify(shaped);
+    assert.ok(!out.includes('4242'));
+    assert.ok(!out.includes('2026-12-09T14:20:00+09:00'));
+    assert.ok(out.includes("'지금' 기록: 2026-12-09 14:20"));
   });
 });

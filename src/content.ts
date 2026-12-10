@@ -27,6 +27,28 @@ export const PREVIEW_CHARS = 200;
 
 type Json = Record<string, unknown>;
 
+/**
+ * 글 본문의 '지금' 참조 노드 (toodoori #1059 c3c).
+ *   { "type": "momentReference", "attrs": { "momentId": 123, "recordedAt": "2026-12-09T14:20:00+09:00" } }
+ * 서버 내보내기, 웹과 같은 한 줄로만 적는다. '지금'의 본문과 momentId는 싣지 않는다.
+ * 문구는 서버 src/utils/moment-reference.ts의 ko 값과 같다(이 패키지는 사용자 언어를 모른다).
+ */
+export const MOMENT_REFERENCE_LABEL = "'지금' 기록";
+
+/** YYYY-MM-DDTHH:mm[:ss[.fff]](Z|±HH:MM). 날짜와 시각 칸의 범위까지 본다 (서버와 같은 식) */
+const RECORDED_AT_WALL_CLOCK =
+  /^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))T([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+
+/**
+ * '지금' 참조의 한 줄. 예: "'지금' 기록: 2026-12-09 14:20"
+ * 시각은 recordedAt의 벽시계 부분을 그대로 쓴다(시간대를 구하지 않는다). 형식이 맞지 않으면 이름만 적는다.
+ */
+export function momentReferenceLine(attrs: unknown): string {
+  const recordedAt = attrs && typeof attrs === 'object' ? (attrs as Json).recordedAt : undefined;
+  const match = typeof recordedAt === 'string' ? RECORDED_AT_WALL_CLOCK.exec(recordedAt) : null;
+  return match ? `${MOMENT_REFERENCE_LABEL}: ${match[1]} ${match[2]}:${match[3]}` : MOMENT_REFERENCE_LABEL;
+}
+
 /** 에디터 봉투로 보이는 객체인지 (editor/format/data 조합) */
 function isEnvelope(v: unknown): v is Json {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
@@ -125,6 +147,8 @@ function nodeToMarkdown(node: Json, depth = 0): string {
       return joinChildren(node, ' ', depth);
     case 'doc':
       return joinChildren(node, '\n\n', depth);
+    case 'momentReference':
+      return momentReferenceLine(attrs);
     default:
       // 모르는 노드는 자식 텍스트만 살린다 (본문을 통째로 잃지 않도록)
       return joinChildren(node, '\n', depth);
@@ -146,14 +170,22 @@ function htmlToText(html: string): string {
     .trim();
 }
 
-/** 어떤 구조든 재귀로 훑어 text 필드만 모은다(모르는 에디터용 최후 수단). */
+/**
+ * 어떤 구조든 재귀로 훑어 글자를 모은다(모르는 에디터용 최후 수단).
+ * 노드 속성(attrs)은 본문 글이 아니라 긁지 않는다('지금' 참조의 momentId, 시각 같은 값이 새지 않게).
+ */
 function collectText(value: unknown): string {
   if (typeof value === 'string') return value;
   if (Array.isArray(value)) return value.map(collectText).filter(Boolean).join('\n');
   if (value && typeof value === 'object') {
     const o = value as Json;
+    if (o.type === 'momentReference') return momentReferenceLine(o.attrs);
     if (typeof o.text === 'string') return o.text;
-    return Object.values(o).map(collectText).filter(Boolean).join('\n');
+    return Object.entries(o)
+      .filter(([key]) => key !== 'attrs')
+      .map(([, v]) => collectText(v))
+      .filter(Boolean)
+      .join('\n');
   }
   return '';
 }
