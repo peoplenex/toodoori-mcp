@@ -12,7 +12,7 @@ MCP가 처음이라면 **[docs/HOW-MCP-WORKS.md](docs/HOW-MCP-WORKS.md)** 를 �
 - `TOODOORI_TIMEOUT_MS`: 요청 하나의 제한 시간(기본 30000). 큰 내보내기에서 끊기면 늘리세요.
 - `TOODOORI_MAX_RETRIES`: 일시 오류(네트워크·429·5xx) 재시도 횟수(기본 2).
 - `TOODOORI_TOOLSETS`: 등록할 도구군을 쉼표로 지정. 미지정 시 계정이 쓸 수 있는 전부.
-  값: `core`, `retrospectives`, `workspace`, `attachments`, `statistics`, `automations`, `exports`.
+  값: `core`, `retrospectives`, `workspace`, `attachments`, `statistics`, `automations`, `exports`, `moments`.
 - `TOODOORI_UPLOAD_ROOTS`: 파일 업로드를 허용할 디렉터리를 콜론으로 구분. 미지정 시 경로 제한 없음(자격 증명 경로 차단은 항상 적용).
 - `TOODOORI_DISABLE_UPDATE_CHECK=1`: 새 버전 확인을 끕니다.
 - `TOODOORI_REGISTRY_URL`: 버전 확인에 쓸 npm 레지스트리(기본 `https://registry.npmjs.org`). 사내 레지스트리를 쓸 때 지정합니다.
@@ -98,7 +98,7 @@ claude mcp add --scope user toodoori -- npx -y @peoplenexteam/toodoori-mcp
 
 증상별 원인·해결, 진단 흐름도, 진단 명령 모음은 **[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)** 참고.
 
-## 도구 (63개)
+## 도구 (65개)
 
 계정 자격과 `TOODOORI_TOOLSETS`에 따라 실제 등록 개수는 달라집니다.
 
@@ -112,6 +112,8 @@ claude mcp add --scope user toodoori -- npx -y @peoplenexteam/toodoori-mcp
 - **statistics (1)**: `get_project_statistics` (kind로 7가지 지표 선택)
 - **automations (8, 자격 필요)**: 규칙 목록·상세·생성·수정·토글·삭제·실행·스케줄 일괄 실행
 - **exports (6, 자격 필요)**: `export_tasks` · 템플릿 목록·생성·수정·삭제·미리보기
+- **moments (2, '지금' 권한 필요)**: `list_moments` · `create_moment`. 글과 남긴 시각만 다룹니다. 체력과 기분은 입력에 없고 결과에도 싣지 않습니다.
+  PAT는 `moments:read`(목록), `moments:write`(남기기)가 있어야 하고, AI 앱 연결은 동의 화면에서 '지금 포함'을 고른 연결만 쓸 수 있습니다.
 
 ## 프롬프트
 
@@ -161,6 +163,7 @@ await server.connect(withSanitizedSchemas(transport));
 
 - `mode: 'remote'`이면 로컬 파일 입력(`filePath`), 업데이트 알림, 환경변수를 안내하는 오류 문구를 뺍니다.
 - `readOnly: true`면 읽기 도구만 등록합니다.
+- `toolsets`로 등록할 도구군을 고릅니다. 연결에 '지금' 권한(`moments:read`)이 없으면 `moments`를 빼서 두 도구를 숨길 수 있습니다.
 - 서버 인스턴스끼리 나눠 쓰는 상태(프로젝트 선택, 목록 캐시, 알림)가 없습니다.
 - `@modelcontextprotocol/sdk`는 이 패키지의 의존성입니다. 부르는 쪽도 같은 범위(`^1.32.0`)로 설치해 한 벌로 맞춥니다.
 

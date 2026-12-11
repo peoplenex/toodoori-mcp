@@ -62,6 +62,9 @@ const TITLES: Record<string, string> = {
   export_retrospective: '회고 markdown 내보내기',
   attach_file_to_retrospective: '회고 첨부 추가',
   get_retrospective_attachment_url: '회고 첨부 URL 발급',
+  // 지금
+  list_moments: '지금 목록',
+  create_moment: '지금 남기기',
   // 브리프·관계·외부 링크
   get_project_brief: '프로젝트 브리프 조회',
   update_project_brief: '프로젝트 브리프 저장',
@@ -192,6 +195,9 @@ const EFFECTS: Record<string, Effect> = {
   export_retrospective: 'read',
   attach_file_to_retrospective: 'additive',
   get_retrospective_attachment_url: 'read',
+  // 지금. 남기기는 새 기록을 더하기만 한다
+  list_moments: 'read',
+  create_moment: 'additive',
   // 브리프·관계·외부 링크
   get_project_brief: 'read',
   update_project_brief: 'destructive',

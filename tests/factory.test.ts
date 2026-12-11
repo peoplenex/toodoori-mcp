@@ -188,7 +188,7 @@ describe('remote 모드', () => {
       tools.filter((t) => t.annotations?.readOnlyHint !== true).map((t) => t.name),
       [],
     );
-    assert.equal(tools.length, 25);
+    assert.equal(tools.length, 26);
   });
 
   it('업로드에 filePath가 들어와도 파일을 읽지 않는다', async () => {
@@ -200,13 +200,13 @@ describe('remote 모드', () => {
 });
 
 describe('도구 annotations', () => {
-  it('63개 도구 모두 표시 이름, 읽기 전용, 파괴 여부, 외부 세계 여부를 적는다', async () => {
+  it('65개 도구 모두 표시 이름, 읽기 전용, 파괴 여부, 외부 세계 여부를 적는다', async () => {
     const api = await mockApi(userApi([], {}));
     const local = await connectInProcess(api, { mode: 'local' });
     cleanups.push(local.close);
 
     const { tools } = (await local.client.listTools()) as unknown as { tools: ListedTool[] };
-    assert.equal(tools.length, 63);
+    assert.equal(tools.length, 65);
 
     const problems = tools.flatMap((t) => {
       const a = t.annotations ?? {};

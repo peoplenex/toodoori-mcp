@@ -10,6 +10,7 @@ import { registerWorkspaceTools } from './workspace.js';
 import { registerStatisticsTools } from './statistics.js';
 import { registerAutomationTools } from './automations.js';
 import { registerExportTools } from './exports.js';
+import { registerMomentTools } from './moments.js';
 
 /** 도구군 이름. stdio는 TOODOORI_TOOLSETS로 골라 켤 수 있다 */
 export const TOOLSETS = [
@@ -20,6 +21,7 @@ export const TOOLSETS = [
   'statistics',
   'automations',
   'exports',
+  'moments',
 ] as const;
 export type Toolset = (typeof TOOLSETS)[number];
 
@@ -53,6 +55,9 @@ export function registerTools(ctx: ToolContext, caps: AccountCapabilities, reque
   use('statistics', true, () => registerStatisticsTools(ctx));
   use('automations', hasFeature(caps, 'automation'), () => registerAutomationTools(ctx));
   use('exports', hasFeature(caps, 'export'), () => registerExportTools(ctx));
+  // 지금은 자격 기능이 아니다. 권한(moments:*)이 없는 연결은 서버가 403으로 막고 도구가 다시 연결하는 법을 알린다.
+  // 원격 /mcp는 연결에 '지금' 권한이 없으면 toolsets에서 'moments'를 빼서 도구를 숨길 수 있다.
+  use('moments', true, () => registerMomentTools(ctx));
 
   return enabled;
 }
